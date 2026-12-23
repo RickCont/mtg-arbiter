@@ -53,7 +53,7 @@ Ordine di preferenza per ogni modifica alla UI di phase.rs:
 2. Codice nostro attorno alla UI (wrapper, override CSS).
 3. Patch minima, che aggiunge un punto di aggancio e lascia la logica nel nostro codice. Se è utile a tutti, proporla anche come PR all'upstream.
 
-Attenzione: il solo pull non basta per avere le nuove carte. Vanno rigenerati anche il WASM e i dati carte (scripts/build-wasm.sh e scripts/gen-card-data.sh dell'upstream). Se ne occupa un unico comando, npm run update:phase (Milestone 0B). Una carta nuova può inoltre essere presente nei dati ma non ancora gestita del tutto dal motore.
+Attenzione: il solo pull non basta per avere le nuove carte. Vanno rigenerati anche il WASM e i dati carte (scripts/build-wasm.sh e scripts/gen-card-data.sh dell'upstream). Se ne occupa un unico comando, npm run update:phase (Milestone 0B), che li fa compilare da GitHub Actions nel nostro repository. Una carta nuova può inoltre essere presente nei dati ma non ancora gestita del tutto dal motore.
 2. Milestone Operative
 Milestone 0: Analisi del Repository phase.rs
 
@@ -68,23 +68,25 @@ Risultati preliminari (letti nel codice al commit 022f748 del 23/12/2026, non an
 - Non risultano comandi di debug per designare un comandante o impostare tassa e danni da comandante. Il comandante va quindi dichiarato nel mazzo all'avvio e poi spostato nella zona voluta (MoveToZone).
 - Il motore espone search_cards_js per la ricerca carte e import_game_state per caricare un salvataggio.
 
-[ ] Individuare lo schema esatto di GameState (o del formato JSON accettato da "Load Game State").
-[ ] Verificare come WasmAdapter inizializza una partita da uno stato custom.
-[ ] Provare a runtime la costruzione di un board con i comandi di debug, compresa la gestione di mulligan e mano iniziale.
-[ ] Verificare se è possibile partire con oggetti già sullo stack o con attaccanti già dichiarati. In caso contrario si parte dalla fase precedente, con le carte in mano, e si eseguono le azioni nella simulazione.
-[ ] Avviare una partita Commander locale con 4 e con 5 giocatori senza AI, verificando che si possa agire e passare priorità da ogni posto e vedere la mano di chi deve agire.
-[ ] Verificare come impostare danni da comandante e tassa già accumulati. Se non c'è un comando, valutare nell'adapter: esportazione dello stato dal motore, modifica dei soli campi interessati e reimportazione.
-[ ] Scegliere come montare la UI di phase.rs (import dei componenti o build separata), preferendo la soluzione con meno patch.
-[ ] Verificare se esiste già una modalità Hotseat / Pass-and-Play (controllo di tutti i giocatori senza AI) o cosa serve per abilitarla.
-[ ] Individuare dove risiede l'elenco delle carte supportate dal motore (per limitare l'autocomplete solo alle carte realmente simulabili).
+[x] Individuare lo schema esatto di GameState (o del formato JSON accettato da "Load Game State").
+[x] Verificare come WasmAdapter inizializza una partita da uno stato custom.
+[x] Provare a runtime la costruzione di un board con i comandi di debug, compresa la gestione di mulligan e mano iniziale.
+[x] Verificare se è possibile partire con oggetti già sullo stack o con attaccanti già dichiarati. In caso contrario si parte dalla fase precedente, con le carte in mano, e si eseguono le azioni nella simulazione.
+[x] Avviare una partita Commander locale con 4 e con 5 giocatori senza AI, verificando che si possa agire e passare priorità da ogni posto e vedere la mano di chi deve agire.
+[x] Verificare come impostare danni da comandante e tassa già accumulati. Se non c'è un comando, valutare nell'adapter: esportazione dello stato dal motore, modifica dei soli campi interessati e reimportazione.
+[x] Scegliere come montare la UI di phase.rs (import dei componenti o build separata), preferendo la soluzione con meno patch.
+[x] Verificare se esiste già una modalità Hotseat / Pass-and-Play (controllo di tutti i giocatori senza AI) o cosa serve per abilitarla.
+[x] Individuare dove risiede l'elenco delle carte supportate dal motore (per limitare l'autocomplete solo alle carte realmente simulabili).
 
 Criterio di accettazione: Un file ARCHITECTURE_NOTES.md con lo schema minimo del GameState e la lista dei punti di integrazione esatti e delle eventuali patch necessarie, ciascuna motivata.
 
+Esito: milestone completata il 23/12/2026, vedi ARCHITECTURE_NOTES.md. Le prove confermano i risultati preliminari qui sopra, tranne uno: per controllare gli altri giocatori non serve nessuna patch.
+
 Milestone 0B: Struttura del Progetto & Aggiornamento di phase.rs
 [ ] Inizializzare il repository git e aggiungere phase.rs come submodule in vendor/phase.
-[ ] Installare i prerequisiti di build mancanti: Rust (rustup), pnpm, wasm-bindgen e, per le build di release, wasm-opt.
+[ ] Compilare phase.rs con GitHub Actions nel nostro repository: motore WASM, dati carte e UI dallo stesso commit. Rust, pnpm, wasm-bindgen e wasm-opt servono solo lì, non sul computer locale.
 [ ] Creare le cartelle domain, ports, adapters/phase e ui, con la regola ESLint sui confini.
-[ ] Creare npm run update:phase, che in sequenza: aggiorna il submodule, applica le patch, rigenera WASM e dati carte, esegue contract test e smoke test. Il nuovo commit del submodule viene registrato solo se tutto passa; altrimenti si resta sulla versione precedente.
+[ ] Creare npm run update:phase, che in sequenza: scarica il nuovo commit, verifica che le patch si applichino, fa rigenerare WASM, dati carte e UI da GitHub Actions, esegue contract test e smoke test sul risultato. Il nuovo commit del submodule viene registrato solo se tutto passa; altrimenti si resta sulla versione precedente.
 [ ] Registrare in un file la versione di phase.rs in uso e mostrarla nell'app, per capire subito con quale motore è stato provato uno scenario.
 
 Criterio di accettazione: Partendo da un commit upstream precedente, npm run update:phase porta a quello più recente senza modifiche manuali al nostro codice. Una patch resa volutamente incompatibile blocca l'aggiornamento con un errore chiaro, lasciando funzionante la versione precedente.
@@ -93,7 +95,8 @@ Milestone 1: Shell Applicativa & Layout Landscape
 [ ] Creare lo scheletro dell'app (React + TypeScript, coerente con il client di phase.rs).
 [ ] Implementare un router/switcher di stato a due modalità: BUILDER <-> SIMULATOR (con tasto rapido "Torna al Builder / Modifica Stato").
 [ ] Impostare il layout base della BUILDER view ottimizzato per landscape mobile (testato su PC in viewport 844x390px):
-Barra superiore compatta (max 48px): Selettore Giocatore Attivo (da P1 a P6), Selettore Fase/Step (es. Main 1, Declare Attackers, Declare Blockers, End Step), numero di giocatori, bottone primario "Avvia Simulazione".
+Barra superiore compatta (max 48px): Selettore Giocatore Attivo (da P1 a P6), Selettore Fase/Step (es. Main 1, Declare Attackers, End Step), numero di giocatori, bottone primario "Avvia Simulazione".
+Declare Blockers non è selezionabile nella prima versione, perché richiede attacchi già dichiarati: si parte da Declare Attackers e si attacca nella simulazione.
 Area centrale divisa in 2 pannelli:
 Sinistra (25%): Ricerca rapida + Card Pool temporaneo.
 Destra (75%): Board dei giocatori, composto da:
@@ -110,7 +113,7 @@ Milestone 2: Indice Carte Locale & Inserimento Rapido
 [ ] Implementare il flusso rapido:
 Digita 3-4 lettere -> seleziona carta (o premi Invio).
 La carta entra nel Card Pool (oppure assegnazione diretta 1-tap alla zona attiva).
-Tap su una carta nel Pool -> tap sulla zona di destinazione (Battlefield, Hand, Graveyard, Exile, Command Zone del giocatore selezionato, oppure Stack). Per assegnare a un altro giocatore: tap sulla sua tab, poi sulla zona.
+Tap su una carta nel Pool -> tap sulla zona di destinazione (Battlefield, Hand, Graveyard, Exile, Command Zone del giocatore selezionato). Lo Stack non è una destinazione nella prima versione: la magia si mette in mano e si lancia nella simulazione. Per assegnare a un altro giocatore: tap sulla sua tab, poi sulla zona.
 [ ] Permettere di segnare una carta come comandante (anche due, per Partner e simili), in qualunque zona si trovi.
 [ ] Aggiungere controlli rapidi per le carte sul Battlefield (tap sulla carta per aprire un popover compatto):
 Toggle Tapped / Untapped
@@ -128,7 +131,7 @@ Milestone 3: State Bridge & Handoff a phase.rs
 [ ] Gestire automaticamente i campi "nascosti" con default sensati:
 Timestamp progressivi per i permanenti sul Battlefield: creare le carte nell'ordine di inserimento e lasciare che sia il motore ad assegnarli.
 Partita avviata in formato Commander con il numero di giocatori del board e l'ordine di turno dato dall'ordine dei posti.
-Priorità iniziale assegnata al Giocatore Attivo (o al controllore dell'ultimo oggetto in pila, se la Milestone 0 conferma che lo stack può essere popolato).
+Priorità iniziale assegnata al Giocatore Attivo.
 Librerie fittizie (es. 10 carte base) per evitare che il motore dichiari sconfitta immediata per deck-out al primo pescaggio.
 [ ] Collegare il bottone "Avvia Simulazione": carica il board tramite ScenarioLoader e monta la UI di phase.rs tramite SimulatorView, in modalità controllo manuale per tutti i giocatori. La vista segue chi deve agire e indica sempre chiaramente di chi si tratta.
 [ ] Aggiungere un pulsante "Reset / Modifica Board" per tornare alla BUILDER view mantenendo lo stato precedentemente configurato (utile per testare varianti dello stesso scenario).
