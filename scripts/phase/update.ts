@@ -139,7 +139,7 @@ async function main(): Promise<void> {
     console.log(`phase.rs ${short(commit)} è già in uso.`);
     return;
   }
-  console.log(`phase.rs: ${short(version.commit)} → ${short(commit)}`);
+  console.log(commit === version.commit ? `Installazione di phase.rs ${short(commit)}` : `phase.rs: ${short(version.commit)} → ${short(commit)}`);
 
   vendor("fetch", "--quiet", "--depth", "1", "origin", commit);
   checkPatches(VENDOR, commit, path.join(ROOT, "patches"));
