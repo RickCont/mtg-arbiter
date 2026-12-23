@@ -11,6 +11,7 @@
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:app": "vitest run --project unit --project ui",
     "test:phase": "vitest run --project phase",
     "setup:phase": "node scripts/phase/update.ts --setup",
     "update:phase": "node scripts/phase/update.ts"

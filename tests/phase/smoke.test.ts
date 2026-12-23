@@ -1,24 +1,15 @@
 // Lo scenario di accettazione della Milestone 3, giocato con tocchi veri nella UI di phase.rs dentro
 // un iframe a 844x390. Dalla Milestone 3 lo avvieranno il Builder e SimulatorView, al posto di
 // `scenario` e `openSimulator`.
-import { type Browser, chromium, type Locator, type Page } from "playwright-core";
-import { createServer, type ViteDevServer } from "vite";
+import type { Locator, Page } from "playwright-core";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import version from "../../src/adapters/phase/version.json";
+import { openApp } from "../browser.ts";
 import { create, debug, type Json, startGame, wasm } from "./engine.ts";
 
-let server: ViteDevServer;
-let browser: Browser;
-
-beforeAll(async () => {
-  server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
-  await server.listen();
-  browser = await chromium.launch({ channel: "chrome" });
-});
-afterAll(async () => {
-  await browser?.close();
-  await server?.close();
-});
+let app: Awaited<ReturnType<typeof openApp>>;
+beforeAll(async () => { app = await openApp(); });
+afterAll(() => app?.close());
 
 /** P1 ha un istantaneo, P3 un counter, con il mana necessario; due creature in campo. */
 function scenario(players: number) {
@@ -98,12 +89,12 @@ async function tap(page: Page, target: Locator): Promise<void> {
 
 test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti passano, lo stack si risolve", async (players) => {
   const { json, bolt, counter, bears } = scenario(players);
-  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, locale: "en-US" });
+  const context = await app.browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, locale: "en-US" });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
 
-  await page.goto(server.resolvedUrls!.local[0]!);
+  await page.goto(app.url);
   expect(await page.locator("main").textContent()).toContain(version.commit.slice(0, 7));
   await openSimulator(page, players, json);
 

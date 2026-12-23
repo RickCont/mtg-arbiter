@@ -1,0 +1,38 @@
+import { type BoardState, seatName } from "../domain/board.ts";
+import { CardIcon, HeartIcon } from "./icons.tsx";
+
+interface Props {
+  board: BoardState;
+  selected: number;
+  onSelect: (seat: number) => void;
+}
+
+/** Tutti i giocatori, sempre visibili: un tocco porta alle zone di uno di loro. */
+export function PlayerTabs({ board, selected, onSelect }: Props) {
+  return (
+    <nav className="tabs" aria-label="Giocatori">
+      {board.players.map(({ life, zones }, seat) => {
+        const active = seat === board.activePlayer;
+        const permanents = zones.battlefield.length;
+        return (
+          <button
+            key={seat}
+            type="button"
+            aria-current={seat === selected}
+            aria-label={`${seatName(seat)}${active ? ", ha il turno" : ""}: ${life} punti vita, ${permanents} permanenti`}
+            onClick={() => onSelect(seat)}
+          >
+            <span>
+              <strong>{seatName(seat)}</strong>
+              {active && <em>turno</em>}
+            </span>
+            <span className="counts">
+              <span><HeartIcon /> {life}</span>
+              <span><CardIcon /> {permanents}</span>
+            </span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}

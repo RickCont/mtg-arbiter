@@ -15,6 +15,7 @@ export default defineConfig({
   test: {
     projects: [
       { extends: true, test: { name: "unit", include: ["tests/*.test.ts"] } },
+      { extends: true, test: { name: "ui", include: ["tests/ui/*.test.ts"], testTimeout: 30_000, hookTimeout: 30_000 } },
       {
         extends: true,
         test: {

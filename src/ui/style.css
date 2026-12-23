@@ -1,0 +1,401 @@
+/* Pensato per un telefono in orizzontale (844x390): tutto sta in una schermata, senza scorrere.
+   I colori sono quelli di phase.rs, così Builder e simulazione sembrano la stessa app. */
+:root {
+  color-scheme: dark;
+  --background: #0a0f1b;
+  --panel: rgb(0 0 0 / 0.28);
+  --control: rgb(255 255 255 / 0.08);
+  --control-hover: rgb(255 255 255 / 0.14);
+  --line: rgb(255 255 255 / 0.12);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --turn: #7dd3fc;
+  --danger: #fb7185;
+  --tap: 40px; /* lato minimo di ogni comando */
+  --gap: 6px;
+  /* 16px: sotto, iOS ingrandisce la pagina quando si tocca un campo */
+  font: 16px/1.2 system-ui, sans-serif;
+}
+
+*,
+*::before {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+}
+
+button,
+select,
+input {
+  min-width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--control);
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation; /* niente zoom sui tocchi ravvicinati */
+}
+
+button {
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+button:active {
+  background-color: var(--control-hover);
+}
+
+:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+option {
+  background: var(--background);
+}
+
+.primary {
+  border-color: transparent;
+  background-color: var(--accent);
+  color: var(--background);
+  font-weight: 650;
+}
+
+.primary:active {
+  background-color: var(--accent-hover);
+}
+
+/* Solo con il mouse: su un telefono l'effetto resterebbe acceso dopo il tocco. */
+@media (hover: hover) {
+  button:hover:enabled {
+    background-color: var(--control-hover);
+  }
+
+  .primary:hover:enabled {
+    background-color: var(--accent-hover);
+  }
+}
+
+.lethal {
+  color: var(--danger);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.icon {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+/* --- Builder --- */
+
+.builder {
+  display: grid;
+  grid-template: 48px minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 3fr);
+  height: 100dvh;
+}
+
+.top-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 var(--gap);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.top-bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.top-bar select {
+  padding: 0 6px;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.top-bar .primary {
+  margin-left: auto;
+  padding: 0 16px;
+}
+
+.pool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--gap);
+  border-right: 1px solid var(--line);
+}
+
+.pool input {
+  width: 100%;
+  padding: 0 12px;
+}
+
+.pool footer {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.board {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--gap);
+  padding: var(--gap);
+}
+
+/* --- Giocatori --- */
+
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.tabs button {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 6px;
+  text-align: left;
+}
+
+.tabs [aria-current="true"] {
+  border-color: var(--accent);
+  background-color: rgb(245 158 11 / 0.16);
+}
+
+.tabs em {
+  margin-left: 6px;
+  color: var(--turn);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.tabs .counts {
+  display: flex;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.player {
+  display: flex;
+  gap: var(--gap);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+}
+
+.stepper button {
+  border-radius: 0;
+}
+
+.stepper button + button {
+  margin-left: -1px;
+}
+
+.stepper button:first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+.stepper button:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+.stepper output {
+  min-width: 48px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper .icon {
+  color: var(--muted);
+}
+
+.commander {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+}
+
+.commander .stat {
+  display: grid;
+  min-width: 26px;
+  justify-items: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.commander b {
+  color: var(--text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.commander .lethal {
+  color: var(--danger);
+}
+
+.commander .caption {
+  width: min-content;
+  margin-left: 3px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  text-align: left;
+}
+
+.commander .more {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 20px;
+}
+
+dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0b1020;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.sheet {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 28px;
+  padding: 12px 16px 16px;
+}
+
+.sheet h2 {
+  align-self: center;
+  font-size: 16px;
+}
+
+.sheet .close {
+  justify-self: end;
+}
+
+.sheet .field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* --- Zone --- */
+
+.zones {
+  display: grid;
+  grid-template: minmax(0, 3fr) minmax(0, 2fr) / repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.zones section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.zones .battlefield {
+  grid-column: 1 / -1;
+}
+
+.zones h2 {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.zones h2 span {
+  color: var(--text);
+}
+
+.zones ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  min-height: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.zones li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--control);
+  font-size: 13px;
+  overflow-wrap: anywhere; /* i nomi lunghi vanno a capo invece di uscire dalla zona */
+}
+
+/* --- Simulazione --- */
+
+.simulator {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 100dvh;
+}
+
+.simulator button {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  padding: 0 16px;
+}

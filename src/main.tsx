@@ -2,10 +2,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { engineVersion } from "./adapters/phase/version.ts";
+import { localBoardRepository } from "./adapters/storage/localBoardRepository.ts";
 import { App } from "./ui/App.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App engineVersion={engineVersion} />
+    <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} />
   </StrictMode>,
 );
