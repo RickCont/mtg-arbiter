@@ -14,14 +14,16 @@ npm run dev
 
 L'interfaccia è pensata per un telefono in orizzontale: nel browser del computer conviene provarla in modalità responsive, a 844x390.
 
+I passi completi per un nuovo computer, la prova da un telefono e i problemi più comuni sono in [INSTALL.md](INSTALL.md).
+
 ## Comandi
 
 | Comando | Cosa fa |
 |---|---|
 | `npm run dev` | Avvia l'app in locale |
-| `npm test` | Esegue tutti i test: circa un minuto |
+| `npm test` | Esegue tutti i test: un paio di minuti |
 | `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una ventina di secondi |
-| `npm run test:phase` | Esegue solo quelli sulla build di phase.rs: contract test, smoke test ed elenco delle carte |
+| `npm run test:phase` | Esegue solo quelli sulla build di phase.rs: costruzione delle partite, contract test, smoke test ed elenco delle carte |
 | `npm run lint` | Controlla il codice e i confini tra i livelli |
 | `npm run typecheck` | Controlla i tipi |
 | `npm run setup:phase` | Installa la versione di phase.rs registrata nel repository |
