@@ -11,8 +11,10 @@
   --muted: #94a3b8;
   --accent: #f59e0b;
   --accent-hover: #fbbf24;
+  --accent-soft: rgb(245 158 11 / 0.16);
   --turn: #7dd3fc;
   --danger: #fb7185;
+  --jade: #6ee7b7;
   --tap: 40px; /* lato minimo di ogni comando */
   --gap: 6px;
   /* 16px: sotto, iOS ingrandisce la pagina quando si tocca un campo */
@@ -32,6 +34,7 @@
 body {
   background: var(--background);
   color: var(--text);
+  touch-action: manipulation; /* niente zoom sui tocchi ravvicinati */
 }
 
 button,
@@ -44,7 +47,6 @@ input {
   background-color: var(--control);
   color: inherit;
   font: inherit;
-  touch-action: manipulation; /* niente zoom sui tocchi ravvicinati */
 }
 
 button {
@@ -84,7 +86,8 @@ option {
 
 /* Solo con il mouse: su un telefono l'effetto resterebbe acceso dopo il tocco. */
 @media (hover: hover) {
-  button:hover:enabled {
+  /* Ciò che è acceso o scelto deve restare riconoscibile anche sotto il puntatore. */
+  button:hover:enabled:where(:not([aria-pressed="true"], [aria-current="true"])) {
     background-color: var(--control-hover);
   }
 
@@ -101,12 +104,19 @@ option {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .icon {
   width: 11px;
   height: 11px;
   fill: currentColor;
+}
+
+/* Premuto, acceso o scelto. */
+[aria-pressed="true"] {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
 }
 
 /* --- Builder --- */
@@ -146,24 +156,117 @@ option {
   padding: 0 16px;
 }
 
-.pool {
+.builder aside {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
   padding: var(--gap);
   border-right: 1px solid var(--line);
 }
 
-.pool input {
+/* Se lo spazio non basta si accorciano solo le liste, che scorrono. */
+.builder aside > :not(ul) {
+  flex: none;
+}
+
+.builder aside input {
   width: 100%;
   padding: 0 12px;
 }
 
-.pool footer {
+.builder aside footer {
   margin-top: auto;
   color: var(--muted);
   font-size: 11px;
 }
+
+.results,
+.pool {
+  display: grid;
+  grid-auto-rows: max-content; /* se non c'è spazio la lista scorre, invece di schiacciare le righe */
+  gap: 4px;
+  min-height: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 1px 6px;
+  min-height: var(--tap);
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.results [aria-selected="true"] {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.results span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.results small {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool li {
+  display: flex;
+  gap: 4px;
+}
+
+.pool li button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 10px;
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pool li button {
+  height: auto;
+  min-height: var(--tap);
+}
+
+.mana {
+  display: flex;
+  gap: 2px;
+}
+
+.mana i {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: #cac5c0;
+  color: #15110e;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+.mana [data-color="W"] { background: #f8f6d8; }
+.mana [data-color="U"] { background: #a5d3ee; }
+.mana [data-color="B"] { background: #a99f9a; }
+.mana [data-color="R"] { background: #eb9a7e; }
+.mana [data-color="G"] { background: #9bcb9f; }
 
 .board {
   display: grid;
@@ -192,7 +295,7 @@ option {
 
 .tabs [aria-current="true"] {
   border-color: var(--accent);
-  background-color: rgb(245 158 11 / 0.16);
+  background-color: var(--accent-soft);
 }
 
 .tabs em {
@@ -253,13 +356,13 @@ option {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 10px;
+  gap: 5px;
+  padding: 0 8px;
 }
 
 .commander .stat {
   display: grid;
-  min-width: 26px;
+  min-width: 25px;
   justify-items: center;
   color: var(--muted);
   font-size: 11px;
@@ -268,6 +371,7 @@ option {
 .commander b {
   color: var(--text);
   font-size: 15px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -291,6 +395,8 @@ option {
   font-size: 20px;
 }
 
+/* --- Riquadri --- */
+
 dialog {
   margin: auto;
   padding: 0;
@@ -304,45 +410,109 @@ dialog::backdrop {
   background: rgb(0 0 0 / 0.55);
 }
 
-.sheet {
+.popup {
   display: grid;
-  grid-template-columns: auto auto;
-  gap: 8px 28px;
-  padding: 12px 16px 16px;
+  gap: 8px;
+  padding: 10px 12px 12px;
 }
 
-.sheet h2 {
-  align-self: center;
-  font-size: 16px;
-}
-
-.sheet .close {
-  justify-self: end;
-}
-
-.sheet .field {
+.popup header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
+.popup h2 {
+  font-size: 16px;
+}
+
+.popup .row {
+  display: flex;
+  gap: 6px;
+}
+
+.popup .row button {
+  flex: auto;
+}
+
+.popup .row button,
+.popup .toggle {
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.field small {
+  display: block;
+  max-width: 160px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.commander-sheet {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 28px;
+}
+
 /* --- Zone --- */
 
 .zones {
   display: grid;
-  grid-template: minmax(0, 3fr) minmax(0, 2fr) / repeat(4, minmax(0, 1fr));
+  /* A 390px di altezza ogni zona mostra due file di carte. La mano è la più larga delle quattro in basso. */
+  grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 8fr) minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr);
   gap: var(--gap);
 }
 
 .zones section {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
+}
+
+/* Il pulsante che riceve le carte occupa tutta la zona, sotto le carte che contiene già. */
+.zones .target {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--panel);
+}
+
+.zones .target:hover {
+  background-color: var(--control);
+}
+
+.zones .target[aria-pressed="true"] {
+  background-color: var(--accent-soft);
+}
+
+.zones[data-awaiting="true"] .target {
+  border: 1px dashed var(--accent);
+}
+
+.zones h2,
+.zones ul {
+  position: relative;
+  pointer-events: none;
+}
+
+.zones .card {
+  pointer-events: auto;
+}
+
+.zones[data-awaiting="true"] .card {
+  pointer-events: none;
 }
 
 .zones .battlefield {
@@ -371,16 +541,40 @@ dialog::backdrop {
 }
 
 .zones li {
+  max-width: 100%;
+}
+
+.card {
   display: flex;
   align-items: center;
+  gap: 5px;
   max-width: 100%;
+  height: auto;
   min-height: var(--tap);
-  padding: 2px 10px;
-  border: 1px solid var(--line);
+  padding: 2px 9px;
   border-radius: 8px;
-  background: var(--control);
+  background-color: #1b202c;
   font-size: 13px;
+  text-align: left;
+}
+
+.card span {
+  min-width: 0;
   overflow-wrap: anywhere; /* i nomi lunghi vanno a capo invece di uscire dalla zona */
+}
+
+.card .icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.card b {
+  color: var(--jade);
+}
+
+.card[data-tapped="true"] {
+  border-style: dashed;
+  color: var(--muted);
 }
 
 /* --- Simulazione --- */

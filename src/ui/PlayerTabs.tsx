@@ -1,5 +1,6 @@
 import { type BoardState, seatName } from "../domain/board.ts";
 import { CardIcon, HeartIcon } from "./icons.tsx";
+import { keepFocus } from "./keepFocus.ts";
 
 interface Props {
   board: BoardState;
@@ -20,6 +21,7 @@ export function PlayerTabs({ board, selected, onSelect }: Props) {
             type="button"
             aria-current={seat === selected}
             aria-label={`${seatName(seat)}${active ? ", ha il turno" : ""}: ${life} punti vita, ${permanents} permanenti`}
+            onMouseDown={keepFocus}
             onClick={() => onSelect(seat)}
           >
             <span>

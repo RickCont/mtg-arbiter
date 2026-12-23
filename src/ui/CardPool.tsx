@@ -1,13 +1,31 @@
-import type { EngineVersion } from "../domain/engineVersion.ts";
+import type { CardCandidate } from "../domain/card.ts";
+import type { CardCatalog } from "../ports/CardCatalog.ts";
 
-/** Ricerca e carte in attesa di una zona. Per ora solo lo spazio: li riempie la Milestone 2. */
-export function CardPool({ engineVersion }: { engineVersion: EngineVersion }) {
-  const date = new Date(engineVersion.date).toLocaleDateString("it-IT", { timeZone: "UTC" });
+const nameOf = (candidate: CardCandidate, catalog: CardCatalog | undefined): string =>
+  catalog ? (catalog.get(candidate.matchedCardId)?.name ?? candidate.rawText ?? "Carta sconosciuta") : "…";
+
+interface Props {
+  candidates: readonly CardCandidate[];
+  catalog: CardCatalog | undefined;
+  /** La carta che andrà nella prossima zona toccata. */
+  held: number | null;
+  onHold: (index: number) => void;
+  onRemove: (index: number) => void;
+}
+
+/** Le carte in attesa di una zona, da qualunque parte arrivino. */
+export function CardPool({ candidates, catalog, held, onHold, onRemove }: Props) {
   return (
-    <aside className="pool">
-      <input type="search" placeholder="Cerca una carta" aria-label="Cerca una carta" disabled />
-      <p className="hint">Le carte scelte aspetteranno qui la loro zona. La ricerca arriva con la Milestone 2.</p>
-      <footer>phase.rs {engineVersion.commit.slice(0, 7)} del {date}</footer>
-    </aside>
+    <ul className="pool" aria-label="Carte in attesa">
+      {candidates.map((candidate, i) => {
+        const name = nameOf(candidate, catalog);
+        return (
+          <li key={i}>
+            <button type="button" aria-pressed={i === held} onClick={() => onHold(i)}>{name}</button>
+            <button type="button" aria-label={`Togli ${name}`} onClick={() => onRemove(i)}>✕</button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
