@@ -80,6 +80,22 @@ describe("il board arriva in partita com'era", () => {
     expect(Object.values<Json>(objects).filter(({ zone, tapped }) => zone === "Battlefield" && !tapped)).toHaveLength(3);
   });
 
+  test("le carte con un oggetto ancora da stabilire, che JavaScript rovinerebbe", () => {
+    const { players } = play(boardOf([["Yuna, Grand Summoner", 1, "battlefield", { commander: true }], ["Champions of Tyr", 0, "battlefield"], ["March Toward Perfection", 2, "hand"]]));
+    expect(players[2].hand).toEqual([objectNamed("March Toward Perfection").id]);
+    expect(["Yuna, Grand Summoner", "Champions of Tyr"].map((name) => objectNamed(name).zone)).toEqual(["Battlefield", "Battlefield"]);
+  });
+
+  test("un effetto che scatta perché manca qualcosa si vede in partita, non prima", () => {
+    // Un comandante nel cimitero fa rispondere a una domanda, e rispondere fa scattare l'effetto.
+    const cards: Placed[] = [["Slipstream Serpent", 0, "battlefield"], ["Omnath, Locus of Mana", 2, "graveyard", { commander: true }], ["Hill Giant", 0, "battlefield"]];
+    expect(play(boardOf(cards)).stack).toEqual([]);
+    expect(objectNamed("Slipstream Serpent").zone).toBe("Battlefield");
+    pass();
+    expect(state().stack.map(({ source_id }: Json) => source_id)).toEqual([objectNamed("Slipstream Serpent").id]);
+    expect(problemsOf(boardOf(cards, { phase: "declareAttackers" }))).toEqual([{ card: 1, message: expect.stringContaining("Main 1") }]);
+  });
+
   test("una stanza ha aperta la porta che le dà il nome", () => {
     play(boardOf([["Unholy Annex", 0, "battlefield"]]));
     expect(objectNamed("Unholy Annex").zone).toBe("Battlefield");
@@ -89,6 +105,29 @@ describe("il board arriva in partita com'era", () => {
     const { waiting_for } = play(boardOf([["Invasion of Zendikar", 3, "battlefield"]], { activePlayer: 1 }));
     expect(waiting_for).toEqual(priorityOf(1));
     expect(objectNamed("Invasion of Zendikar").chosen_attributes).toEqual([{ type: "Player", value: 0 }]);
+  });
+
+  test("preparare il board non conta come successo in questo turno", () => {
+    const thisTurn = () => { const { players, ...rest } = state(); return [rest, ...players].map((record) => Object.entries(record).filter(([name]) => name.includes("_this_turn"))); };
+    play(newBoard());
+    const untouched = thisTurn();
+    play(boardOf([
+      ["Hill Giant", 0, "battlefield", { counters: 2 }], ["Jace Beleren", 1, "battlefield", { counters: 1 }], ["Omnath, Locus of Mana", 1, "graveyard", { commander: true }],
+      ["Rakdos, Lord of Riots", 0, "hand"], ["Mulldrifter", 0, "hand"],
+    ], { life: { 1: 7, 2: 60 } }));
+    expect(thisTurn()).toEqual(untouched);
+    mana(0);
+    const castable = ["Rakdos, Lord of Riots", "Mulldrifter"].filter((name) => actionsWith(0, objectNamed(name).id).length > 0);
+    expect(castable).toEqual(["Mulldrifter"]); // Rakdos chiede che un avversario abbia perso punti vita in questo turno
+  });
+
+  test.each([["main1", 0], ["upkeep", 1]] as const)("in %s chi ha il turno, con una Narset avversaria, può ancora pescare %i carte", (phase, cards) => {
+    play(boardOf([["Narset, Parter of Veils", 1, "battlefield"], ["Opt", 0, "hand"]], { phase }));
+    mana(0);
+    submit(0, actionsWith(0, objectNamed("Opt").id)[0]);
+    while (state().stack.length > 0) pass();
+    while (state().waiting_for.type !== "Priority") submit(0, wasm.get_legal_actions_for_viewer_js(0).actions[0]); // profetizza 1
+    expect(handSizes()[0]).toBe(cards);
   });
 
   test("ogni avvio mescola e tira i dadi a modo suo", () => {
@@ -105,9 +144,10 @@ describe("il board arriva in partita com'era", () => {
   });
 
   test("chi è già morto resta fuori, con le sue carte, e gli altri giocano", () => {
-    const { players, waiting_for } = play(boardOf([["Hill Giant", 1, "battlefield"], ["Grizzly Bears", 0, "battlefield"]], { life: { 1: 0 } }));
+    // Extractor Demon e Blood Tyrant reagirebbero alla sua uscita: ma è già avvenuta.
+    const { players, waiting_for, stack } = play(boardOf([["Hill Giant", 1, "battlefield"], ["Extractor Demon", 0, "battlefield"], ["Blood Tyrant", 2, "battlefield"]], { life: { 1: 0 } }));
     expect(players.map((player: Json) => Boolean(player.is_eliminated))).toEqual([false, true, false, false]);
-    expect(waiting_for).toEqual(priorityOf(0));
+    expect([waiting_for, stack]).toEqual([priorityOf(0), []]);
     pass();
     expect(state().waiting_for).toEqual(priorityOf(2));
   });
@@ -234,7 +274,14 @@ describe("un board da correggere viene rifiutato", () => {
     expect(problemsOf(boardOf([["Necropotence", 2, "battlefield"]], { phase: "draw", activePlayer: 2 }))).toEqual([{ seat: 2, message: expect.any(String) }]);
   });
 
+  test("chi muore mentre altri effetti reagiscono non confonde le carte", () => {
+    const board = boardOf([["Skyshroud War Beast", 2, "battlefield"], ["Nefarious Imp", 2, "battlefield"]], { life: { 1: 0 } });
+    expect(problemsOf(board)).toEqual([{ card: 1, message: expect.stringContaining("costituzione 0") }]);
+  });
+
   test("la partita è già finita, oppure lo è per chi ha il turno", () => {
+    expect(problemsOf(boardOf([], { count: 3, life: { 0: 0, 1: 0 } }))).toEqual([{ message: expect.stringContaining("solo P3") }]);
+    expect(problemsOf(boardOf([], { count: 2, life: { 0: 0, 1: 0 } }))).toEqual([{ message: expect.stringContaining("nessuno") }]);
     expect(problemsOf(boardOf([], { life: { 0: 0, 1: -3, 3: 0 } }))).toEqual([{ message: expect.stringContaining("solo P3") }]);
     expect(problemsOf(boardOf([], { life: { 1: 0 }, activePlayer: 1 }))).toEqual([{ seat: 1, message: expect.any(String) }]);
   });

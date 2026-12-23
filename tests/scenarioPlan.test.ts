@@ -11,18 +11,15 @@ import { ISLAND, JACE, KRENKO, THRASIOS, TYMNA } from "./cards.ts";
 const stepsOf = (board: BoardState, card: number) =>
   planScenario(board).steps.filter((step) => step.card === card).map(({ type, data }) => [type, data]);
 
-test("un board vuoto imposta solo i punti vita, nell'ordine dei posti", () => {
+test("un board vuoto non richiede comandi", () => {
   const board = updatePlayer(setPlayerCount(newBoard(), 3), 1, { life: 7 });
   expect(planScenario(board)).toEqual({
     players: 3,
     activePlayer: 0,
-    arrival: { from: "PreCombatMain" },
+    arrival: { from: "PreCombatMain", drawn: true },
     cards: [],
-    steps: [
-      { type: "SetLife", data: { player_id: 0, life: 40 } },
-      { type: "SetLife", data: { player_id: 1, life: 7 } },
-      { type: "SetLife", data: { player_id: 2, life: 40 } },
-    ],
+    steps: [],
+    life: [40, 7, 40],
     casts: [],
     damage: [],
   });
@@ -44,11 +41,11 @@ test("le carte si creano in ordine di inserimento, qualunque sia il giocatore o 
   expect(cards[2]).toEqual({ id: 3, name: "Jace Beleren", seat: 1, zone: "Graveyard", commander: false });
 });
 
-test("prima si creano tutte le carte, poi se ne imposta lo stato, e i punti vita per ultimi", () => {
+test("prima si creano tutte le carte, poi se ne imposta lo stato", () => {
   let board = placeCard(newBoard(), KRENKO, 0, "battlefield");
   board = placeCard(board, ISLAND, 0, "battlefield");
   const types = planScenario(updateCard(board, 1, { tapped: true })).steps.map(({ type }) => type);
-  expect(types).toEqual(["CreateCard", "CreateCard", "SetSummoningSickness", "SetTapped", "SetSummoningSickness", ...Array(4).fill("SetLife")]);
+  expect(types).toEqual(["CreateCard", "CreateCard", "SetSummoningSickness", "SetTapped", "SetSummoningSickness"]);
 });
 
 test("sul Battlefield si impostano debolezza, TAP e segnalini", () => {
@@ -103,10 +100,10 @@ test("ogni fase ha un punto di partenza, e il turno è di chi lo ha nel Builder"
   expect(PHASES.map((phase) => arrival(phase).arrival)).toEqual([
     { from: "Untap", to: "Upkeep" },
     { from: "Upkeep", to: "Draw" },
-    { from: "PreCombatMain" },
-    { from: "BeginCombat", to: "DeclareAttackers" },
-    { from: "PostCombatMain" },
-    { from: "PostCombatMain", to: "End" },
+    { from: "PreCombatMain", drawn: true },
+    { from: "BeginCombat", to: "DeclareAttackers", drawn: true },
+    { from: "PostCombatMain", drawn: true },
+    { from: "PostCombatMain", to: "End", drawn: true },
   ]);
   expect(arrival("end").activePlayer).toBe(2);
 });

@@ -8,7 +8,7 @@ import type { Json } from "./engine.ts";
 
 const openBuilder = useBuilder();
 
-const COMMANDERS = ["Krenko, Mob Boss", "Atraxa, Praetors' Voice", "Talrand, Sky Summoner", "Rhys the Redeemed", "Kenrith, the Returned King"];
+const COMMANDERS = ["Krenko, Mob Boss", "Atraxa, Praetors' Voice", "Talrand, Sky Summoner", "Rhys the Redeemed", "Yuna, Grand Summoner"];
 const [P1, P2, P3] = [0, 1, 2];
 
 /** Sceglie un giocatore e una sua zona, e ci mette le carte cercandole per nome. */

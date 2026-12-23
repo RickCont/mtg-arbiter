@@ -6,7 +6,7 @@ export interface Step {
   readonly type: string;
   readonly data: Readonly<Record<string, unknown>>;
   /** La carta a cui si applica, con il suo id sul board: quello del motore si conosce solo dopo averla creata. */
-  readonly card?: number;
+  readonly card: number;
 }
 
 /** Una carta come deve risultare alla fine. La zona è scritta come nel motore. */
@@ -23,6 +23,8 @@ export interface Arrival {
   readonly from: string;
   /** Tutti passano fino a questa fase. Se manca, si resta in `from`. */
   readonly to?: string;
+  /** Il Draw è già passato: chi ha il turno ha pescato la sua carta, e per alcuni effetti conta. */
+  readonly drawn?: true;
 }
 
 /** Tutto ciò che serve per ricostruire un board nel motore. */
@@ -34,6 +36,8 @@ export interface ScenarioPlan {
   readonly cards: readonly PlannedCard[];
   /** I comandi, nell'ordine in cui vanno inviati a partita avviata. */
   readonly steps: readonly Step[];
+  /** I punti vita di ogni posto. C'è un comando per impostarli, ma la differenza risulterebbe persa o guadagnata in questo turno. */
+  readonly life: readonly number[];
   /** Lanci precedenti dei comandanti e danni che hanno già fatto: il motore non ha comandi per impostarli. */
   readonly casts: readonly { readonly card: number; readonly count: number }[];
   readonly damage: readonly { readonly card: number; readonly player: number; readonly damage: number }[];
@@ -42,10 +46,10 @@ export interface ScenarioPlan {
 const ARRIVALS: Record<Phase, Arrival> = {
   upkeep: { from: "Untap", to: "Upkeep" },
   draw: { from: "Upkeep", to: "Draw" },
-  main1: { from: "PreCombatMain" },
-  declareAttackers: { from: "BeginCombat", to: "DeclareAttackers" },
-  main2: { from: "PostCombatMain" },
-  end: { from: "PostCombatMain", to: "End" },
+  main1: { from: "PreCombatMain", drawn: true },
+  declareAttackers: { from: "BeginCombat", to: "DeclareAttackers", drawn: true },
+  main2: { from: "PostCombatMain", drawn: true },
+  end: { from: "PostCombatMain", to: "End", drawn: true },
 };
 
 const ENGINE_ZONES: Record<Zone, string> = {
@@ -93,7 +97,8 @@ export function planScenario(board: BoardState): ScenarioPlan {
     activePlayer,
     arrival: ARRIVALS[phase],
     cards: cards.map(({ card, seat, zone, commander }) => ({ id: card.id, name: card.info.name, seat, zone: ENGINE_ZONES[zone], commander })),
-    steps: [...placement, ...state, ...players.map(({ life }, player_id): Step => ({ type: "SetLife", data: { player_id, life } }))],
+    steps: [...placement, ...state],
+    life: players.map(({ life }) => life),
     casts: casts.map(({ card, count }) => ({ card: card!, count })),
     damage: damage.map(({ card, player, damage }) => ({ card: card!, player, damage })),
   };

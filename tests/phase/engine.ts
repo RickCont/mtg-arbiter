@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { activeBuildDir } from "../../scripts/phase/build-dir.ts";
 import { buildScenario } from "../../src/adapters/phase/scenarioBuilder.ts";
 import { planScenario } from "../../src/adapters/phase/scenarioPlan.ts";
+import { repairState } from "../../src/adapters/phase/simulator/stateJson.ts";
 import type { BoardState } from "../../src/domain/board.ts";
 
 // Lo stato del motore ha centinaia di campi e non ha tipi pubblicati: qui interessano pochi valori.
@@ -22,11 +23,11 @@ wasm.load_card_database(readFileSync(path.join(SITE, "card-data.json")));
 
 export const state = (): Json => JSON.parse(wasm.export_game_state_json()).state;
 
-/** Prepara il board e lo ricarica come farà la UI di phase.rs. Il motore resta pronto a giocarlo. */
+/** Prepara il board e lo riapre come farà la UI di phase.rs, dopo un passaggio per JavaScript. Il motore resta pronto a giocarlo. */
 export function play(board: BoardState): Json {
   const json = buildScenario(wasm, planScenario(board));
   wasm.clear_game_state();
-  wasm.import_game_state(json);
+  wasm.restore_game_state(repairState(JSON.stringify(JSON.parse(json))));
   return state();
 }
 

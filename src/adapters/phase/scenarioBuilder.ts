@@ -1,6 +1,7 @@
 import { seatName } from "../../domain/board.ts";
 import { ScenarioError, type ScenarioProblem } from "../../ports/ScenarioLoader.ts";
 import type { PlannedCard, ScenarioPlan } from "./scenarioPlan.ts";
+import { repairState } from "./simulator/stateJson.ts";
 
 /** Le funzioni del motore WASM di phase.rs che servono per costruire una partita. */
 export interface Engine {
@@ -8,6 +9,7 @@ export interface Engine {
   initialize_game(decks: object, seed: number, format: object, match: null, players: number, first: number): { error?: boolean; reasons?: string[] };
   /** Se il motore si blocca, la risposta è una stringa. */
   submit_action(seat: number, action: object): string | { status: "applied" } | { status: "rejected"; rejection: { message: string } };
+  get_legal_actions_for_viewer_js(seat: number): { actions: { type: string; data?: object }[] };
   export_game_state_json(): string;
   import_game_state(json: string): void;
   clear_game_state(): void;
@@ -18,12 +20,21 @@ interface EngineState {
   phase: string;
   turn_number: number;
   next_object_id: number;
-  waiting_for: { type: string; data: { player: number; winner?: number | null; candidates?: number[]; legend_name?: string } };
-  players: { hand: number[]; turns_taken: number; is_eliminated?: boolean }[];
+  waiting_for: { type: string; data: { player: number; winner?: number | null; legend_name?: string } };
+  players: {
+    hand: number[];
+    life: number;
+    turns_taken: number;
+    has_drawn_this_turn: boolean;
+    cards_drawn_this_turn: number;
+    is_eliminated?: boolean;
+  }[];
   objects: Record<string, EngineObject>;
   commander_cast_count: Record<number, number>;
   commander_damage: { player: number; commander: number; damage: number }[];
   debug_permitted: number[];
+  stack: unknown[];
+  stack_trigger_firings?: Record<string, unknown>;
 }
 
 interface EngineObject {
@@ -44,6 +55,8 @@ const PLACEHOLDER = "Kozilek, Butcher of Truth";
 const ROUND = 5;
 /** Più risposte di così vuol dire che il motore gira a vuoto. */
 const MAX_ANSWERS = 100;
+/** Le attese a cui non si risponde: il board è a posto, oppure va corretto. */
+const SETTLED = new Set(["Priority", "GameOver", "ChooseLegend"]);
 
 /**
  * Avvia una partita, esegue il piano e restituisce lo stato da consegnare alla UI di phase.rs.
@@ -54,6 +67,13 @@ export function buildScenario(engine: Engine, plan: ScenarioPlan): string {
   const seats = Array.from({ length: plan.players }, (_, seat) => seat);
 
   const read = (): EngineState => JSON.parse(engine.export_game_state_json()).state;
+  /** Riscrive lo stato, e lo fa rileggere al motore. */
+  const edit = (change: (state: EngineState) => void): void => {
+    const saved: { state: EngineState } = JSON.parse(engine.export_game_state_json());
+    change(saved.state);
+    engine.clear_game_state();
+    engine.import_game_state(repairState(JSON.stringify(saved)));
+  };
   /** Invia un'azione. Se il motore la rifiuta, ne restituisce il motivo. */
   const attempt = (seat: number, type: string, data?: object): string | undefined => {
     const answer = engine.submit_action(seat, { type, data });
@@ -69,14 +89,14 @@ export function buildScenario(engine: Engine, plan: ScenarioPlan): string {
 
   startGame(engine, plan);
   debug("SetPhase", { phase: "PreCombatMain", active_player: activePlayer }); // salta il mulligan
-  const { objects, players, next_object_id } = read();
-  players.flatMap(({ hand }) => hand).forEach(returnToLibrary);
+  const start = read();
+  start.players.flatMap(({ hand }) => hand).forEach(returnToLibrary);
   // Senza, chi non ha risposte utili verrebbe saltato quando un altro giocatore usa "Resolve All".
   for (const seat of seats) submit(seat, "SetPriorityPassingMode", { mode: "FullControl" });
 
   /** L'oggetto del motore che corrisponde a ogni carta del board. */
   const ids = new Map<number, number>();
-  for (const [id, { name, owner, is_commander }] of Object.entries(objects)) {
+  for (const [id, { name, owner, is_commander }] of Object.entries(start.objects)) {
     if (!is_commander) continue;
     const card = cards.find((c) => c.commander && c.seat === owner && c.name === name);
     if (card) ids.set(card.id, Number(id));
@@ -84,11 +104,9 @@ export function buildScenario(engine: Engine, plan: ScenarioPlan): string {
   }
 
   const refused: ScenarioProblem[] = [];
-  let next = next_object_id;
+  let next = start.next_object_id;
   for (const { type, data, card } of plan.steps) {
-    if (card === undefined) {
-      debug(type, data);
-    } else if (type === "CreateCard") {
+    if (type === "CreateCard") {
       const refusal = attempt(0, "Debug", { type, data });
       if (refusal === undefined) ids.set(card, next++);
       else refused.push({ card, message: `non viene accettata da phase.rs: ${refusal}` });
@@ -98,35 +116,44 @@ export function buildScenario(engine: Engine, plan: ScenarioPlan): string {
   }
   if (refused.length > 0) throw new ScenarioError(refused);
 
-  // Quello per cui non c'è un comando si scrive nello stato, e lo si fa rileggere al motore.
-  const saved: { state: EngineState } = JSON.parse(engine.export_game_state_json());
-  const { state } = saved;
-  if (state.next_object_id !== next) throw new Error(`phase.rs ha creato ${state.next_object_id - next_object_id} oggetti invece di ${next - next_object_id}`);
-  state.turn_number = (ROUND - 1) * plan.players + activePlayer + 1;
-  state.players.forEach((player, seat) => { player.turns_taken = seat <= activePlayer ? ROUND : ROUND - 1; });
-  state.commander_cast_count = Object.fromEntries(plan.casts.map(({ card, count }) => [ids.get(card), count]));
-  state.commander_damage = plan.damage.map(({ card, player, damage }) => ({ player, commander: ids.get(card)!, damage }));
-  state.debug_permitted = seats; // gli strumenti Sandbox di phase.rs funzionano da ogni posto, non solo da P1
-  // Le stanze di Duskmourn nascono con le porte chiuse: si apre quella che dà il nome alla carta.
-  for (const { room_unlocks } of Object.values(state.objects)) if (room_unlocks) room_unlocks.left_unlocked = true;
-  engine.clear_game_state();
-  engine.import_game_state(JSON.stringify(saved));
+  // Il resto del board si scrive nello stato: non c'è un comando, oppure lascerebbe tracce.
+  edit((state) => {
+    if (state.next_object_id !== next) throw new Error(`phase.rs ha assegnato gli id in modo imprevisto: il prossimo è ${state.next_object_id} invece di ${next}`);
+    state.turn_number = (ROUND - 1) * plan.players + activePlayer + 1;
+    state.players.forEach((player, seat) => {
+      player.life = plan.life[seat]!;
+      player.turns_taken = seat <= activePlayer ? ROUND : ROUND - 1;
+    });
+    state.commander_cast_count = Object.fromEntries(plan.casts.map(({ card, count }) => [ids.get(card), count]));
+    state.commander_damage = plan.damage.map(({ card, player, damage }) => ({ player, commander: ids.get(card)!, damage }));
+    state.debug_permitted = seats; // gli strumenti Sandbox di phase.rs funzionano da ogni posto, non solo da P1
+    // Le stanze di Duskmourn nascono con le porte chiuse: si apre quella che dà il nome alla carta.
+    for (const { room_unlocks } of Object.values(state.objects)) if (room_unlocks) room_unlocks.left_unlocked = true;
+  });
 
-  // Una partita vera non si ferma mai in una situazione che le azioni di stato cambierebbero.
+  // Una partita vera non si ferma mai in una situazione che le regole cambierebbero: si applicano, e il board deve restare com'è.
   debug("RunStateBasedActions");
   let current = read();
-  for (let answers = 0; ; answers++) {
-    const { type, data } = current.waiting_for;
-    // Un comandante resta nel cimitero o in esilio, se è lì che è stato messo.
-    if (type === "CommanderZoneChoice") submit(data.player, "DecideOptionalEffect", { accept: false });
-    // Il Builder non chiede chi protegge una battaglia: il primo avversario in ordine di turno.
-    else if (type === "BattleProtectorChoice") submit(data.player, "ChooseBattleProtector", { protector: data.candidates![0] });
-    else break;
+  for (let answers = 0; !SETTLED.has(current.waiting_for.type); answers++) {
+    const { type, data: { player } } = current.waiting_for;
     if (answers > MAX_ANSWERS) throw new Error(`phase.rs ripete la stessa domanda: ${type}`);
+    // Un comandante resta nel cimitero o in esilio, se è lì che è stato messo. Il resto riguarda chi protegge una battaglia,
+    // per cui va bene il primo avversario, e gli effetti che scattano, che tra poco si tolgono.
+    const answer = type === "CommanderZoneChoice" ? { type: "DecideOptionalEffect", data: { accept: false } } : engine.get_legal_actions_for_viewer_js(player).actions[0];
+    if (!answer) throw new Error(`phase.rs aspetta una scelta imprevista: ${type}`);
+    submit(player, answer.type, answer.data);
     current = read();
   }
-  const problems = findProblems(current, plan, ids);
-  if (problems.length > 0) throw new ScenarioError(problems);
+  refuse(findProblems(current, plan, ids));
+
+  // Per le carte il board c'era già: via gli effetti scattati fin qui, e i registri di ciò che è successo in questo turno.
+  edit((state) => {
+    state.stack = [];
+    state.stack_trigger_firings = {};
+    forgetThisTurn(state, start);
+    state.players.forEach((player, seat) => forgetThisTurn(player, start.players[seat]!));
+    if (arrival.drawn) Object.assign(state.players[activePlayer]!, { has_drawn_this_turn: true, cards_drawn_this_turn: 1 });
+  });
 
   debug("SetPhase", { phase: arrival.from, active_player: activePlayer });
   if (arrival.to) {
@@ -136,12 +163,25 @@ export function buildScenario(engine: Engine, plan: ScenarioPlan): string {
       submit(current.waiting_for.data.player, "PassPriority");
       current = read();
     }
-    if (current.phase !== arrival.to) throw new ScenarioError([skippedPhase(plan)]);
+    refuse(misplaced(current, plan, ids).map(({ id }) => ({
+      card: id,
+      message: "non arriverebbe alla fase scelta, perché un effetto la sposta prima: parti da Main 1 per vederlo succedere.",
+    })));
+    if (current.phase !== arrival.to) refuse([skippedPhase(plan)]);
     // Entrando in Draw si pesca, ma la mano è già quella voluta.
     const chosen = new Set(ids.values());
     current.players[activePlayer]!.hand.filter((id) => !chosen.has(id)).forEach(returnToLibrary);
   }
   return engine.export_game_state_json();
+}
+
+/** Riporta a inizio partita i registri di ciò che è successo nel turno. */
+function forgetThisTurn<T extends object>(record: T, start: T): void {
+  for (const name of Object.keys(record) as (keyof T & string)[]) if (name.includes("_this_turn")) record[name] = start[name];
+}
+
+function refuse(problems: readonly ScenarioProblem[]): void {
+  if (problems.length > 0) throw new ScenarioError(problems);
 }
 
 function startGame(engine: Engine, { players, cards }: ScenarioPlan): void {
@@ -170,8 +210,13 @@ function refusedDeck(reason: string, cards: readonly PlannedCard[]): ScenarioPro
   return named.length === 1 ? { card: named[0]!.id, message } : { seat, message };
 }
 
+/** Le carte che non sono nella zona scelta. Quelle di chi è già fuori dalla partita non contano. */
+const misplaced = ({ objects, players }: EngineState, { cards }: ScenarioPlan, ids: ReadonlyMap<number, number>): PlannedCard[] =>
+  cards.filter(({ id, seat, zone }) => objects[ids.get(id)!]?.zone !== zone && !players[seat]!.is_eliminated);
+
 /** Che cosa, del board richiesto, le regole non lasciano com'è. */
-function findProblems({ waiting_for: { type, data }, players, objects }: EngineState, { activePlayer, cards }: ScenarioPlan, ids: ReadonlyMap<number, number>): ScenarioProblem[] {
+function findProblems(state: EngineState, plan: ScenarioPlan, ids: ReadonlyMap<number, number>): ScenarioProblem[] {
+  const { type, data } = state.waiting_for;
   if (type === "GameOver") {
     const left = data.winner == null ? "non resta in gioco nessuno" : `resta in gioco solo ${seatName(data.winner)}`;
     return [{ message: `Con questi punti vita e danni da comandante la partita è già finita: ${left}.` }];
@@ -179,13 +224,9 @@ function findProblems({ waiting_for: { type, data }, players, objects }: EngineS
   if (type === "ChooseLegend") {
     return [{ seat: data.player, message: `controlla più copie di ${data.legend_name}: per la regola delle leggende ne resterebbe solo una.` }];
   }
-  const problems: ScenarioProblem[] = [];
-  if (players[activePlayer]!.is_eliminated) problems.push({ seat: activePlayer, message: "ha il turno, ma con questi punti vita e danni è già fuori dalla partita." });
-  for (const { id, seat, zone } of cards) {
-    const object = objects[ids.get(id)!];
-    if (object?.zone !== zone && !players[seat]!.is_eliminated) problems.push({ card: id, message: whyRemoved(object) });
-  }
-  if (problems.length === 0 && type !== "Priority") throw new Error(`phase.rs aspetta una scelta imprevista: ${type}`);
+  const { activePlayer } = plan;
+  const problems: ScenarioProblem[] = misplaced(state, plan, ids).map(({ id }) => ({ card: id, message: whyRemoved(state.objects[ids.get(id)!]) }));
+  if (state.players[activePlayer]!.is_eliminated) problems.push({ seat: activePlayer, message: "ha il turno, ma con questi punti vita e danni è già fuori dalla partita." });
   return problems;
 }
 
