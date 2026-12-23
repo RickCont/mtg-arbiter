@@ -1,6 +1,6 @@
 # Installare e provare il progetto su un nuovo dispositivo
 
-Il progetto si installa su un computer. Su un telefono non si installa niente: il browser apre l'app che gira sul computer.
+Il progetto si installa su un computer. Il telefono apre l'app servita dal computer e, se si vuole, la installa come un'app qualsiasi (sezione 4).
 
 ## 1. Preparare il computer
 
@@ -14,11 +14,12 @@ Servono circa 1,5 GB liberi e questi programmi:
 | [Git](https://git-scm.com) | Scarica il progetto |
 | [CLI di GitHub](https://cli.github.com) e un account GitHub | Scarica la build di phase.rs |
 | [Google Chrome](https://www.google.com/chrome) | Esegue i test |
+| [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) | Facoltativo: porta l'app sul telefono in https, per installarla |
 
 Su macOS, con [Homebrew](https://brew.sh):
 
 ```sh
-brew install node git gh
+brew install node git gh cloudflared
 brew install --cask google-chrome
 gh auth login
 ```
@@ -60,19 +61,40 @@ Poi si apre `http://localhost:5173`. È pensata per un telefono in orizzontale: 
 
 ## 4. Provare da un telefono
 
+### Installata, come la userà chi gioca
+
+Installare l'app e farla funzionare senza rete richiede https, che la rete di casa non dà. `npm run phone` costruisce l'app, la serve com'è e la pubblica con un tunnel temporaneo di Cloudflare: un indirizzo https a caso, valido finché il comando resta attivo.
+
+1. Sul computer avviare `npm run phone`. Dopo qualche secondo compaiono un codice QR e l'indirizzo, che finisce in `trycloudflare.com`.
+2. Sul telefono inquadrare il codice con la fotocamera, o scrivere l'indirizzo. La prima apertura di una partita scarica circa 250 MB dal computer: meglio il Wi-Fi.
+3. Installare l'app:
+   - **Android, Chrome:** menu ⋮, poi **Installa app** (o **Aggiungi a schermata Home**).
+   - **iPhone, Safari:** pulsante Condividi, poi **Aggiungi alla schermata Home**.
+4. Aprirla dalla schermata Home: parte a tutto schermo, e su Android già in orizzontale. Su iPhone l'orientamento non si blocca: in verticale compare l'avviso "Ruota il telefono in orizzontale".
+5. Ripetere la prova a mano della sezione 3.
+6. Dopo una partita l'app funziona anche senza rete: provare in modalità aereo, o con il comando fermo.
+
+Ogni avvio di `npm run phone` dà un indirizzo nuovo, e per il telefono è un'altra app, con un board vuoto: quella vecchia si può togliere dalla schermata Home. Finché il comando è attivo, chiunque abbia l'indirizzo può aprire l'app (solo l'app: non il resto del computer). Si ferma con Ctrl+C.
+
+### Nel browser, sulla rete di casa
+
+Più rapido per guardare una modifica, ma senza installazione né funzionamento senza rete.
+
 1. Collegare telefono e computer alla stessa rete Wi-Fi.
 2. Sul computer avviare `npm run dev -- --host`. Se macOS chiede di accettare connessioni in entrata, consentire.
 3. Sul telefono, in orizzontale, aprire l'indirizzo indicato come `Network`, per esempio `http://192.168.1.20:5173`.
-4. Ripetere la prova a mano della sezione 3.
 
 Finché il comando è attivo, chiunque sia sulla stessa rete può aprire l'app. Si ferma con Ctrl+C.
+
+### Cosa annotare
 
 Il punto delicato è la memoria: sul computer una partita arriva a circa 1,3 GB, e su un telefono vero l'app non è ancora stata provata. Conviene annotare:
 
 - modello del telefono e browser;
-- secondi tra **Avvia simulazione** e il tavolo pronto;
+- secondi tra **Avvia simulazione** e il tavolo pronto, la prima volta e le successive;
 - se la pagina si ricarica da sola o si chiude: vuol dire che la memoria non basta;
-- pulsanti tagliati, coperti o difficili da toccare.
+- pulsanti tagliati, coperti o difficili da toccare;
+- se l'installazione riesce e se l'app installata parte in orizzontale.
 
 ## 5. Se qualcosa non va
 
@@ -83,6 +105,7 @@ Il punto delicato è la memoria: sul computer una partita arriva a circa 1,3 GB,
 | `setup:phase` avvia una compilazione | La build pronta non c'è più: GitHub la conserva 90 giorni. Ricompilarla richiede da mezz'ora a un'ora, e il permesso di scrittura sul repository |
 | I test falliscono perché manca Chrome | Installare Google Chrome. L'app funziona anche senza |
 | Il download di `vendor/phase` non finisce mai | Clonare senza `--recurse-submodules`: altrimenti Git scarica tutta la storia di phase.rs, più di 1,5 GB. `setup:phase` prende solo ciò che serve |
-| Il telefono non apre la pagina | Controllare che non sia su una rete per ospiti, dietro una VPN o sui dati mobili, e che il firewall del computer consenta le connessioni a Node |
+| Il telefono non apre la pagina | Con `npm run dev -- --host`: controllare che non sia su una rete per ospiti, dietro una VPN o sui dati mobili, e che il firewall del computer consenta le connessioni a Node |
+| `npm run phone` dice che manca cloudflared | `brew install cloudflared`, o lo si scarica dal sito di Cloudflare |
 
 I comandi disponibili e la struttura del progetto sono nel [README](README.md).

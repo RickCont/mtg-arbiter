@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "phone": "node scripts/phone.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "vitest run",
@@ -30,6 +31,7 @@
     "playwright-core": "^1.66.1",
     "typescript": "6.0",
     "typescript-eslint": "^8.77.0",
+    "uqr": "0.1.3",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }

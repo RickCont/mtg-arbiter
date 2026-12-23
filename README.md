@@ -21,6 +21,7 @@ I passi completi per un nuovo computer, la prova da un telefono e i problemi pi√
 | Comando | Cosa fa |
 |---|---|
 | `npm run dev` | Avvia l'app in locale |
+| `npm run phone` | Porta la build dell'app sul telefono, in https, per installarla: istruzioni in [INSTALL.md](INSTALL.md) |
 | `npm test` | Esegue tutti i test: un paio di minuti |
 | `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una ventina di secondi |
 | `npm run test:phase` | Esegue solo quelli sulla build di phase.rs: costruzione delle partite, contract test, smoke test ed elenco delle carte |
@@ -51,4 +52,5 @@ La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simula
 - `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
 - `src/main.tsx`: collega gli adapter alla UI.
 - `scripts/phase`: aggiornamento di phase.rs ed elenco delle carte.
+- `static`, `scripts/pwa`: manifest, icone e service worker dell'app installabile. Stanno fuori da `public`, che √® la build di phase.rs.
 - `vendor/phase`: phase.rs, da non modificare a mano.
