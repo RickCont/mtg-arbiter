@@ -129,20 +129,23 @@ Criterio di accettazione: L'utente riesce a ricreare un board Commander con 4 gi
 Esito: milestone completata il 23/12/2026. L'indice contiene 29.302 carte e si rigenera da solo a ogni nuova versione di phase.rs (sezione 7 di ARCHITECTURE_NOTES.md). Lo scenario del criterio è in tests/ui/cards.test.ts: 59 tasti e 10 tocchi. Eseguito da uno script a ritmo umano (0,28 secondi per tasto, 2,1 per tocco) ha richiesto 38 secondi, senza pause per pensare: resta da confermare con una persona e un cronometro. Non ci sono ancora i token, che il motore tiene in un catalogo a parte, né la ricerca per nome della seconda faccia di una carta.
 
 Milestone 3: State Bridge & Handoff a phase.rs
-[ ] Implementare l'adapter PhaseScenarioLoader (porta ScenarioLoader), in due parti:
+[x] Implementare l'adapter PhaseScenarioLoader (porta ScenarioLoader), in due parti:
 - un traduttore puro BoardState -> lista ordinata di comandi di debug, testabile senza WASM;
 - un esecutore che avvia una partita locale e invia i comandi al motore.
-[ ] Lasciare al motore la creazione degli oggetti e dei campi interni, senza generare il JSON di GameState. Le carte entrano sul Battlefield senza attivare gli effetti di ingresso (run_etb: false).
-[ ] Se il motore rifiuta un comando, mostrare quale carta o impostazione ha causato l'errore e restare nel Builder.
-[ ] Gestire automaticamente i campi "nascosti" con default sensati:
+[x] Lasciare al motore la creazione degli oggetti e dei campi interni, senza generare il JSON di GameState. Le carte entrano sul Battlefield senza attivare gli effetti di ingresso (run_etb: false).
+[x] Se il motore rifiuta un comando, mostrare quale carta o impostazione ha causato l'errore e restare nel Builder.
+[x] Gestire automaticamente i campi "nascosti" con default sensati:
 Timestamp progressivi per i permanenti sul Battlefield: creare le carte nell'ordine di inserimento e lasciare che sia il motore ad assegnarli.
 Partita avviata in formato Commander con il numero di giocatori del board e l'ordine di turno dato dall'ordine dei posti.
 Priorità iniziale assegnata al Giocatore Attivo.
 Librerie fittizie (es. 10 carte base) per evitare che il motore dichiari sconfitta immediata per deck-out al primo pescaggio.
-[ ] Collegare il bottone "Avvia Simulazione": carica il board tramite ScenarioLoader e monta la UI di phase.rs tramite SimulatorView, in modalità controllo manuale per tutti i giocatori. La vista segue chi deve agire e indica sempre chiaramente di chi si tratta.
-[ ] Aggiungere un pulsante "Reset / Modifica Board" per tornare alla BUILDER view mantenendo lo stato precedentemente configurato (utile per testare varianti dello stesso scenario).
+[x] Collegare il bottone "Avvia Simulazione": carica il board tramite ScenarioLoader e monta la UI di phase.rs tramite SimulatorView, in modalità controllo manuale per tutti i giocatori. La vista segue chi deve agire e indica sempre chiaramente di chi si tratta.
+[x] Aggiungere un pulsante "Reset / Modifica Board" per tornare alla BUILDER view mantenendo lo stato precedentemente configurato (utile per testare varianti dello stesso scenario).
 
 Criterio di accettazione: Creare uno scenario Commander con 4 giocatori, un comandante per ciascuno, 2 creature in campo, 1 istantaneo in mano a P1 e 1 counter in mano a P3 (con il mana necessario) -> avviare la simulazione -> lanciare l'istantaneo con P1, passare priorità con P2, rispondere col counter da P3, far passare tutti i giocatori e risolvere correttamente lo stack dentro la UI di phase.rs. Lo stesso scenario diventa lo smoke test automatico di npm run update:phase, eseguito anche con 5 giocatori.
+
+Esito: milestone completata il 23/12/2026. Lo scenario del criterio è in tests/phase/smoke.test.ts, con 4 e con 5 giocatori: il board si compone nel Builder, si gioca a tocchi nella UI di phase.rs, si ritrova intatto con "Modifica board" e riparte con una variante. Accanto alla partita una striscia dice sempre chi agisce. Se il board non può esistere secondo le regole, o contiene un comandante non ammesso, l'app spiega quali carte correggere. Per cercare difetti sono stati costruiti anche board casuali, da 2 a 6 giocatori e circa 48 carte l'uno: dopo le correzioni, oltre 300 di fila senza guasti.
+Limiti (sezione 5.7 di ARCHITECTURE_NOTES.md): le Aure si mettono in mano e si lanciano, gli Equipaggiamenti entrano staccati, e le carte che entrano con segnalini o con una scelta partono senza. Mancano ancora i token. Da provare su un telefono reale, nella Milestone 4: memoria e tempi di avvio.
 
 Milestone 4: Adattamento Mobile Landscape & PWA
 [ ] Configurare manifest.json ("display": "standalone", "orientation": "landscape").

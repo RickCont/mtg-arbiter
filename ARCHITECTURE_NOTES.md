@@ -1,6 +1,6 @@
 # Note di architettura: integrazione con phase.rs
 
-Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate con la 0B.
+Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 3.
 
 I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (23/12/2026); i numeri di riga valgono solo per quel commit. "Hot-seat" indica una partita in cui una sola persona gioca tutti i posti dallo stesso schermo. I posti sono P1-P6 nell'app e 0-5 nel motore.
 
@@ -8,9 +8,9 @@ I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (
 
 - **Non serve nessuna patch a phase.rs.** Bastano la sua configurazione di build e codice nostro attorno.
 - **Il board si costruisce con i comandi di debug**, in un'istanza del motore nostra che si chiude subito dopo. Lo stato esportato arriva alla UI come se fosse una partita salvata.
+- **Se il board va corretto, l'app dice quale carta o quale giocatore**, e perché (sezione 5.6). La partita si apre solo se corrisponde al Builder.
 - **La UI di phase.rs è una build separata**, compilata da GitHub Actions (sezione 10) e mostrata in un iframe servito dalla stessa origine sotto `/phase/`.
-- **L'hot-seat si ottiene con due moduli nostri** (circa 30 righe di codice), inseriti dalla nostra configurazione di build. La vista segue sempre chi deve agire.
-- Con questa struttura lo scenario di accettazione della Milestone 3 funziona già nella UI di phase.rs con 2, 4, 5 e 6 giocatori, a 844x390, con input reale.
+- **L'hot-seat si ottiene con due moduli nostri** (meno di cento righe), inseriti dalla nostra configurazione di build. La vista segue sempre chi deve agire, e l'app ne mostra il nome.
 - **La zona Stack e la fase Declare Blockers non si possono impostare direttamente** (sezione 5.4): il piano le esclude dalla prima versione del Builder.
 
 ## 2. Cosa è stato provato
@@ -22,19 +22,36 @@ I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (
 | Scenario costruito in un Web Worker del browser e consegnato all'iframe | browser | 4, 5 |
 | Un attaccante per ogni avversario, con blocchi decisi dal posto di ciascun difensore | UI, input reale (5 solo nel motore) | 4, 5 |
 | Ritorno al Builder con stato conservato e secondo avvio | UI, input reale | 2, 4, 5, 6 |
-| Undo | UI, input reale | 4 |
+| Undo, anche con una carta che contiene il numero fragile della sezione 5.3 | UI, input reale | 4 |
 | Tassa e danni da comandante già accumulati | motore (i danni anche nella UI) | 4 |
 | Stato con magie in pila o attaccanti dichiarati, esportato e ricaricato | motore | 5 |
 | Type-check dei nostri moduli insieme al client di phase.rs | `tsc` | - |
+| Tutte le 29.302 carte dell'indice create con `CreateCard`: nessuna rifiutata | motore | 2 |
+| 677 comandanti sul Battlefield, compresi tutti quelli con layout speciali: nessun errore | motore | 6 |
+| Board casuali (circa 48 carte l'uno, con punti vita, tassa e danni da comandante a caso), costruiti, riaperti e giocati per un passaggio: 351 di fila senza guasti, dopo aver corretto i difetti trovati così | motore | da 2 a 6 |
+| Uscite dalla partita (menu, concessione, fine partita, rivincita): tutte riportano al Builder | UI, input reale | 2, 4 |
+| Strumenti Sandbox di phase.rs usati dal posto di P2 | UI, input reale | 4 |
+| Percorso completo sulla build di produzione, con la partita ricaricata a metà | browser | 5 |
+| App aperta da un indirizzo senza https, come da un telefono sulla rete di casa | browser | 4 |
+| Partita senza immagini, con Scryfall irraggiungibile: le carte mostrano nome e valori | browser | 4 |
+| Installazione da zero seguendo [INSTALL.md](INSTALL.md) | macOS | - |
 
-Condizioni: Chrome headless su un Mac M2 con 8 GB, motore WASM prodotto dalla CI di phase.rs per lo stesso commit (profilo di test `wasm-e2e`, 165 MB), dati carte pubblicati il 23/12/2026 (36.409 voci).
+Condizioni: Chrome headless su un Mac M2 con 8 GB, dati carte pubblicati il 23/12/2026 (36.409 voci). Le prime nove prove sono nate con la Milestone 0, con il motore prodotto dalla CI di phase.rs per lo stesso commit (profilo di test `wasm-e2e`, 165 MB); le altre della Milestone 3, con il motore di release al commit `cc0b2f5`.
 
-Dalla Milestone 0B le prove essenziali sono automatiche e usano il motore di release: `tests/phase/contract.test.ts` per il motore, `tests/phase/smoke.test.ts` per lo scenario della Milestone 3 nella UI, con 4 e 5 giocatori.
+Le prove essenziali sono automatiche e usano il motore di release:
+
+| Test | Cosa controlla |
+|---|---|
+| `tests/phase/scenario.test.ts` | Ogni board arriva nel motore com'era, oppure viene rifiutato con il motivo giusto |
+| `tests/phase/contract.test.ts` | Chi deve agire, che cosa vede, e i file della build |
+| `tests/phase/ports.test.ts` | I contratti di `ScenarioLoader` e `SimulatorView`, sull'adapter vero e su quello finto usato dai test della UI |
+| `tests/phase/smoke.test.ts` | Lo scenario della Milestone 3 con 4 e 5 giocatori: composto nel Builder, giocato a tocchi nella UI, ritrovato intatto e riavviato con una modifica |
 
 **Non provato:**
 
 - telefoni reali e Safari/iOS (memoria, audio, bordi dello schermo);
-- i token e la gran parte delle carte: le prove ne hanno usate circa 50.
+- i token;
+- gli effetti delle singole carte: che il motore crei una carta non garantisce che la giochi bene in ogni situazione.
 
 ## 3. Risposte alle domande della milestone
 
@@ -54,18 +71,25 @@ Dalla Milestone 0B le prove essenziali sono automatiche e usano il motore di rel
 
 ```
 Builder (BoardState)
-   |  ScenarioLoader: traduttore puro -> lista ordinata di comandi
+   |  phaseScenarioLoader
    v
-Web Worker nostro con il motore WASM
-   avvio partita -> comandi di debug -> esportazione dello stato
-   |  JSON (1-1,5 MB); poi il worker si chiude
+scenarioPlan.ts: traduttore puro -> piano, cioè la lista ordinata dei comandi
    v
-IndexedDB "phase-game-state", chiave "phase-game:<id>"
-   |  SimulatorView: crea l'iframe
+scenarioWorker.ts: Web Worker con il motore WASM
+   scenarioBuilder.ts: avvio partita -> comandi del piano -> controllo -> esportazione
+   |  JSON (0,5-1,7 MB) oppure le carte da correggere; poi il worker si chiude
+   v
+handoff.ts: IndexedDB "phase-game-state", chiave "phase-game:<id>", e preferenze
+   |  phaseSimulatorView: crea l'iframe
    v
 /phase/index.html?open=/game/<id>?mode=local&players=N
    config.js nostro imposta l'indirizzo -> parte il client di phase.rs
+   |  seat.ts: postMessage con chi deve agire, e all'uscita dalla partita
+   v
+Striscia a sinistra della partita: "Agisce P3" e "Modifica board"
 ```
+
+I file nominati sono in `src/adapters/phase`.
 
 ## 5. ScenarioLoader: costruire il board
 
@@ -86,24 +110,38 @@ Modulo `client/src/wasm/engine_wasm.js`, generato da `crates/engine-wasm/src/lib
 
 `submit_action` risponde in tre modi, tutti da gestire: `{status: "applied", result}`, `{status: "rejected", rejection: {code, message, ...}}`, oppure una stringa `"Engine error: ..."`.
 
-### 5.2 Sequenza provata
+### 5.2 Sequenza
 
-1. Avviare il motore e caricare i dati carte.
-2. `initialize_game` con un mazzo fittizio per posto, nella forma `{player, opponent, ai_decks: [...]}`. Ogni mazzo è `{main_deck: ["Wastes", ... 99 volte], commander: ["Nome"]}`; con due comandanti le carte del mazzo sono 98. Wastes è legale con qualunque comandante, quindi non serve calcolare l'identità di colore.
-3. `SetPhase` con fase e giocatore attivo: salta il mulligan e assegna la priorità al giocatore attivo.
-4. Rimettere nella libreria le 7 carte iniziali di ogni giocatore (`MoveToZone`). Restano 99 carte a testa: nessuno perde per libreria vuota.
-5. Creare le carte nell'ordine di inserimento, così il motore assegna timestamp progressivi. L'id del nuovo oggetto è il valore di `next_object_id` letto subito prima di `CreateCard`.
-6. Impostare stato delle carte, segnalini e punti vita.
-7. Spostare i comandanti nella zona voluta e chiudere le scelte in sospeso (sezione 5.5).
-8. Inviare `SetPriorityPassingMode {mode: "FullControl"}` per ogni giocatore, dal suo posto. Senza, i posti che non hanno risposte utili passano da soli.
-9. Esportare lo stato, scrivere tassa e danni del comandante, poi `clear_game_state`, `import_game_state` ed esportazione finale.
-10. Chiudere il worker.
+La esegue `scenarioBuilder.ts`:
+
+1. `initialize_game` con un mazzo fittizio per posto, nella forma `{player, opponent, ai_decks: [...]}`. Ogni mazzo è `{main_deck: ["Wastes", ... 99 volte], commander: ["Nome"]}`; con due comandanti le carte del mazzo sono 98. Wastes è legale con qualunque comandante. Chi non ha un comandante parte con uno provvisorio, tolto subito dopo con `RemoveObject`. Il seed va passato: senza, il motore usa sempre lo stesso.
+2. `SetPhase PreCombatMain` con il giocatore attivo: salta il mulligan.
+3. Rimettere nella libreria le 7 carte iniziali di ogni giocatore (`MoveToZone`). Restano 99 carte a testa: nessuno perde per libreria vuota.
+4. `SetPriorityPassingMode {mode: "FullControl"}` per ogni giocatore, dal suo posto. La UI lo imposta solo per P1: gli altri, se non hanno risposte utili, verrebbero saltati quando qualcuno usa "Resolve All".
+5. Eseguire il piano. Prima si creano le carte, nell'ordine di inserimento, così il motore assegna timestamp progressivi; l'id del nuovo oggetto è il valore di `next_object_id` prima di `CreateCard`. Poi lo stato delle carte e i segnalini.
+6. Riscrivere lo stato con ciò che manca, cioè la prima parte della tabella sotto: esportarlo, modificarlo, poi `clear_game_state` e `import_game_state`.
+7. `RunStateBasedActions`, rispondendo alle domande che ne nascono. Un comandante resta nel cimitero o in esilio, se è lì che è stato messo. Per il resto va bene la prima risposta possibile: una battaglia è protetta dal primo avversario, e gli effetti che scattano si tolgono al punto 9.
+8. Controllare che ogni carta sia nella zona scelta e che la partita non sia finita. Altrimenti il board va corretto (sezione 5.6).
+9. Riscrivere lo stato una seconda volta, per togliere le tracce della preparazione: è la seconda parte della tabella.
+10. Arrivare alla fase scelta (sezione 5.4) ed esportare.
+
+| Campo scritto nello stato | Perché |
+|---|---|
+| **Ciò che manca** | |
+| `players[].life` | Con `SetLife` la differenza risulterebbe persa o guadagnata in questo turno, e a 0 il giocatore uscirebbe a board incompleto |
+| `commander_cast_count`, `commander_damage` | Tassa e danni da comandante (sezione 5.5) |
+| `turn_number`, `players[].turns_taken` | La partita è al quinto turno di ciascuno. Nei primi il motore applica regole che un board già sviluppato non si aspetta: per esempio in due giocatori salta il Draw del turno 1 |
+| `debug_permitted` | Gli strumenti Sandbox della UI funzionano da ogni posto, non solo da P1 |
+| `objects[].room_unlocks.left_unlocked` | Le stanze di Duskmourn nascono con le porte chiuse e senza nome: si apre quella che dà il nome alla carta |
+| **Le tracce da togliere** | |
+| `stack`, `stack_trigger_firings` | Effetti scattati durante la preparazione, per esempio all'uscita di un giocatore già a 0 punti vita |
+| Tutti i campi `*_this_turn` | Le carte che li leggono, per esempio quelle con Spectacle o Bloodthirst, devono trovare un turno in cui non è ancora successo niente. Da Main 1 in poi chi ha il turno risulta però aver pescato la sua carta |
 
 ### 5.3 Comandi di debug
 
 Forma: `{type: "Debug", data: {type: <comando>, data: {...}}}`. Definizione: `crates/engine/src/types/actions.rs:1289`, tipi TypeScript in `client/src/adapter/types.ts:3971`.
 
-In una partita locale li può inviare solo il posto 0, anche per gli oggetti altrui. Con `allow_debug_actions: true` nel formato il motore li accetta da tutti. Dovrebbe bastare per usare da ogni posto gli strumenti Sandbox della UI, che però non sono stati provati.
+In una partita locale li può inviare solo il posto 0, anche per gli oggetti altrui, a meno di elencare gli altri posti in `debug_permitted` (sezione 5.2). Le alternative non vanno bene: `GrantDebugPermission` viene rifiutato in una partita locale, e `allow_debug_actions: true` nel formato fa comparire un avviso fisso sopra il tavolo.
 
 | Cosa | Comando e dati |
 |---|---|
@@ -112,7 +150,7 @@ In una partita locale li può inviare solo il posto 0, anche per gli oggetti alt
 | TAP | `SetTapped {object_id, tapped}` |
 | Debolezza da evocazione | `SetSummoningSickness {object_id, sick}` |
 | Segnalini | `ModifyCounters {object_id, counter_type: "P1P1" o "loyalty", delta}` |
-| Punti vita | `SetLife {player_id, life}` |
+| Punti vita | `SetLife {player_id, life}`, che il loader non usa (sezione 5.2) |
 | Controllore diverso dal proprietario | `SetController {object_id, controller}` |
 | Aure ed equipaggiamenti | `Attach {object_id, target: {type: "Object", data: <id>}}` |
 | Carta trasformata | `SetFaceState {object_id, transformed: true}` |
@@ -123,8 +161,11 @@ Trappole:
 
 - Una creatura appena creata ha la debolezza da evocazione. Il default del piano è l'opposto, quindi va sempre inviato `sick: false`.
 - `CreateCard` ignora `attach_to`: dopo la creazione serve `Attach`.
-- I planeswalker entrano già con la fedeltà stampata: `delta` è la differenza rispetto a quella.
-- L'errore per una carta sconosciuta non ne riporta il nome. Il loader deve ricordare quale comando ha inviato.
+- I planeswalker entrano già con la fedeltà stampata: `delta` è la differenza rispetto a quella. Togliendo tutti i segnalini il motore tiene comunque la fedeltà stampata, quindi il Builder non scende sotto 1.
+- L'errore per una carta sconosciuta non ne riporta il nome: per questo ogni comando del piano ricorda la sua carta.
+- `CreateCard` accetta anche istantanei e Aure sul Battlefield: li toglie `RunStateBasedActions`.
+- `SetPhase` svuota la pila ma non `stack_trigger_firings`. Se ne resta uno, il motore non rilegge più lo stato.
+- **Un numero dello stato si rovina passando per JavaScript.** 17 carte (per esempio Yuna, Grand Summoner) contengono l'id 18446744073709551615, che per il motore vuol dire "oggetto ancora da stabilire". `JSON.parse` e `JSON.stringify` lo arrotondano a 18446744073709552000, e il motore rifiuta lo stato. `repairState` (`simulator/stateJson.ts`) lo rimette a posto ogni volta che uno stato torna al motore, anche dentro la UI: phase.rs ha lo stesso difetto con le proprie partite salvate.
 
 ### 5.4 Fasi, stack e combattimento
 
@@ -133,17 +174,15 @@ Trappole:
 | Fase scelta nel Builder | Cosa fa il loader |
 |---|---|
 | Upkeep | `SetPhase Untap`, poi tutti passano: i trigger sono in pila |
-| Draw | `SetPhase Draw`. Entrarci passando da Upkeep fa pescare una carta fittizia |
+| Draw | `SetPhase Upkeep`, poi tutti passano. La carta fittizia pescata torna nella libreria, perché la mano è già quella voluta |
 | Main 1, Main 2 | `SetPhase PreCombatMain` o `PostCombatMain` |
-| Declare Attackers | `SetPhase BeginCombat`, poi tutti passano: il motore chiede gli attaccanti. Se nessuna creatura può attaccare, salta il combattimento |
+| Declare Attackers | `SetPhase BeginCombat`, poi tutti passano: il motore chiede gli attaccanti. Se nessuna creatura può attaccare salta il combattimento, e il board va corretto |
 | Declare Blockers | Solo dopo una dichiarazione vera di attaccanti |
-| End Step | `SetPhase End`, oppure da `PostCombatMain` passando, per i trigger |
-
-I trigger sono stati provati con Upkeep; per gli altri step il metodo è lo stesso.
+| End Step | `SetPhase PostCombatMain`, poi tutti passano: i trigger sono in pila |
 
 Impostare direttamente `DeclareAttackers` o `DeclareBlockers` è inutile: dà priorità senza chiedere nessuna dichiarazione. Allo stesso modo `CreateCard` nella zona Stack crea una carta che non è una magia in pila.
 
-Partire con la pila o il combattimento già in corso è comunque possibile: il loader esegue le azioni vere (`CastSpell`, `ChooseTarget`, `DeclareAttackers`) e poi esporta. Servono però bersagli e scelte che il Builder oggi non raccoglie.
+Partire con la pila o il combattimento già in corso sarebbe comunque possibile: il loader eseguirebbe le azioni vere (`CastSpell`, `ChooseTarget`, `DeclareAttackers`) prima di esportare. Servono però bersagli e scelte che il Builder oggi non raccoglie.
 
 ### 5.5 Comandante
 
@@ -151,11 +190,28 @@ Partire con la pila o il combattimento già in corso è comunque possibile: il l
 - **Zona:** con `MoveToZone`. Se finisce nel cimitero o in esilio, il motore chiede se riportarlo nella zona di comando. Prima della consegna il loader invia `RunStateBasedActions` e risponde con `DecideOptionalEffect {accept: false}`.
 - **Tassa:** `state.commander_cast_count = {"<id oggetto>": <lanci precedenti>}`. Con 2 lanci Krenko passa da 2 a 6 mana generici.
 - **Danni:** `state.commander_damage = [{player, commander: <id oggetto>, damage}]`. A 21 il giocatore perde.
-- **Comandante che il formato non accetta:** avviare con un comandante provvisorio, rimuoverlo con `RemoveObject`, creare la carta voluta e impostare `is_commander: true` nello stato esportato.
+- **Comandante che il formato non accetta:** il board va corretto. Aggirare il controllo sarebbe possibile (comandante provvisorio, poi `is_commander: true` sulla carta voluta nello stato esportato), ma il resto del motore dà per scontato un comandante legale.
+- **Senza un comandante** un giocatore non ha identità di colore: Command Tower e carte simili non gli danno mana.
 
-### 5.6 Errori da mostrare nel Builder
+### 5.6 Board da correggere
 
-`initialize_game` rifiuta i mazzi illegali con `{error: true, reasons: [...]}`. Il prefisso indica il posto: `Player deck:` è P1, `AI opponent deck:` è P2, `AI player 2 deck:` è P3, `AI player 3 deck:` è P4 e così via.
+Il loader fallisce con `ScenarioError`, che elenca i problemi e la carta o il giocatore di ciascuno. L'app li mostra e resta nel Builder. Arrivano da quattro controlli:
+
+| Quando | Che cosa trova |
+|---|---|
+| Nel traduttore, prima del motore | Tassa o danni di un comandante non ancora scelto |
+| `initialize_game` risponde `{error: true, reasons: [...]}` | Comandanti non leggendari, banditi, o due che non possono stare insieme. Il prefisso indica il posto: `Player deck:` è P1, `AI opponent deck:` è P2, `AI player 2 deck:` è P3 e così via |
+| `CreateCard` rifiutato | Carte che il motore non conosce |
+| Dopo `RunStateBasedActions` e l'arrivo nella fase | Carte che le regole toglierebbero subito (Aure, istantanei, creature con costituzione 0, planeswalker con fedeltà 0), due copie della stessa leggenda, partita già finita, giocatore attivo già eliminato, fase che verrebbe saltata, carte che un effetto sposterebbe prima di arrivarci |
+
+Tutto il resto (una risposta imprevista, il motore che si blocca) è un errore di phase.rs o nostro: l'app lo mostra con un altro titolo e il testo originale.
+
+### 5.7 Limiti
+
+- Le Aure e gli Equipaggiamenti non si possono assegnare dal Builder. Le prime vanno messe in mano e lanciate; gli altri entrano staccati.
+- Le carte che entrano con segnalini o con una scelta (per esempio un colore, o un tipo di creatura) partono senza, perché gli effetti di ingresso non scattano. I segnalini +1/+1 e la fedeltà si danno nel Builder; per il resto ci sono gli strumenti Sandbox di phase.rs, dal menu della partita.
+- Le carte a due facce entrano con quella davanti.
+- Una battaglia è sempre protetta dal primo avversario di chi la controlla.
 
 ## 6. SimulatorView: mostrare la UI di phase.rs
 
@@ -176,16 +232,20 @@ Il workflow imposta le variabili previste da phase.rs per i percorsi (`CARD_DATA
 - `/phase/engine/`: il motore WASM con il suo file JavaScript. La UI e il nostro worker usano lo stesso file WASM, quindi si scarica una volta sola.
 - `/phase/card-data.json`: le regole delle carte.
 - `/phase/scryfall-data.json` e `/phase/scryfall-token-images.json`: indici delle immagini. Contengono solo gli indirizzi: le immagini si scaricano da scryfall.io durante la partita, quindi serve la rete. Senza indici le carte mostrano solo il nome.
-- `/audio/`: nella radice del sito e non sotto `/phase/`, perché gli effetti sonori usano percorsi assoluti.
+- `/audio/` e `/logo.webp`: nella radice del sito e non sotto `/phase/`, perché phase.rs li chiede con percorsi assoluti.
 
-Altre richieste danno 404 senza conseguenze sulla partita: `/logo.webp`, `/feeds/*.json`, `/phase/decks.json`.
+Altre richieste danno 404 senza conseguenze sulla partita: `/feeds/*.json`, `/phase/decks.json`.
 
 ### 6.2 Consegna dello stato
 
-1. Scrivere lo stato (oggetto, non stringa) in IndexedDB: database e store `phase-game-state`, chiave `phase-game:<id>` (`client/src/services/gamePersistenceStore.ts:9`, `client/src/constants/storage.ts:43`).
-2. Impostare le preferenze in `localStorage["phase-preferences"]`, nella forma `{state: {...}, version: 43}`: `priorityPassingMode: "FullControl"` e, a `true`, `dismissedFlowHelpNudge`, `dismissedSandboxToolsNudge` e `dismissedReportCardNudge`, che spengono i suggerimenti iniziali. Vanno unite a quelle esistenti e scritte prima di creare l'iframe.
-3. Creare l'iframe con `/phase/index.html?open=<indirizzo codificato>`.
+1. `saveGame` scrive lo stato (oggetto, non stringa) in IndexedDB: database e store `phase-game-state`, chiave `phase-game:<id>` (`client/src/services/gamePersistenceStore.ts:9`, `client/src/constants/storage.ts:43`). Prima svuota lo store: ogni partita pesa circa 1 MB e si gioca solo l'ultima.
+2. `preparePreferences` imposta le preferenze in `localStorage["phase-preferences"]`, nella forma `{state: {...}, version: 43}`: `priorityPassingMode: "FullControl"` e, a `true`, `dismissedFlowHelpNudge`, `dismissedSandboxToolsNudge` e `dismissedReportCardNudge`, che spengono i suggerimenti iniziali. Quello che l'utente ha scelto nelle impostazioni di phase.rs resta.
+3. `phaseSimulatorView` crea l'iframe con `/phase/index.html?open=<indirizzo codificato>`.
 4. `config.js` viene caricato prima del client e phase.rs prevede che chi lo ospita lo sostituisca (`client/index.html:50`). Il nostro legge `open` e imposta `/game/<id>?mode=local&players=N`.
+
+L'id è nuovo a ogni avvio e nasce dall'orologio: `crypto.randomUUID` manca sulle pagine senza https, come quelle di `npm run dev` aperte da un telefono sulla rete di casa.
+
+Dopo un errore grave phase.rs propone di ricaricare la pagina, ma all'indirizzo `/game/<id>` il server dà la nostra app. La vista se ne accorge e riapre la partita, che riprende dall'ultima azione.
 
 L'app e phase.rs condividono localStorage e IndexedDB: le nostre chiavi devono avere un prefisso diverso da `phase`.
 
@@ -193,8 +253,8 @@ L'app e phase.rs condividono localStorage e IndexedDB: le nostre chiavi devono a
 
 phase.rs ha una modalità `local` senza AI, ma la sua UI legge sempre la partita dal posto 0: al primo passaggio di priorità resta bloccata su P2. Due moduli nostri, in `src/adapters/phase/simulator/`, risolvono il problema:
 
-- `engine.ts` prende il posto di `@wasm/engine` e fa sì che stato e azioni legali letti dalla UI siano quelli di chi deve agire;
-- `seat.ts` mantiene aggiornato il posto locale negli store della UI.
+- `engine.ts` prende il posto di `@wasm/engine` e fa sì che stato e azioni legali letti dalla UI siano quelli di chi deve agire. Ripara anche gli stati che la UI fa rileggere al motore, all'apertura e con l'Undo (sezione 5.3);
+- `seat.ts` mantiene aggiornato il posto locale negli store della UI, dà a tutti i nomi P1-P6 del Builder e avvisa l'app che ospita la partita (6.4).
 
 Chi deve agire lo dice il motore, nel campo `derived.unique_authorized_submitter` (`crates/engine/src/game/derived_views.rs:1766`). È stato provato con priorità, bersagli, attacchi e blocchi.
 
@@ -206,26 +266,27 @@ Limiti:
 
 ### 6.4 Indicare chi agisce
 
-La UI chiama "You" chiunque stia agendo. La nostra app può leggere il posto dall'iframe, nell'attributo `data-player-hud` dell'elemento dentro `[data-player-hud-anchor]`, e mostrare "Agisce P3".
+La UI chiama "You" chiunque stia agendo, e una partita locale non dà un nome agli altri. `seat.ts` sostituisce la traduzione di `player.you` con il nome del posto e riempie `playerNames`.
 
-La nostra barra non va messa in alto al centro: lì phase.rs mostra le istruzioni durante la scelta dei bersagli.
+A ogni cambio manda all'app un messaggio con `postMessage` (`simulator/messages.ts`): `phase:acting` con il posto, o `null` a partita finita, e `phase:exited` quando si lascia la partita. `phaseSimulatorView` ascolta solo quelli del proprio iframe.
+
+L'app mostra chi agisce in una striscia larga 60 px a sinistra della partita, con il pulsante "Modifica board". Sta di fianco e non sopra perché a 844x390 phase.rs occupa tutti i bordi: in alto al centro, per esempio, mostra le istruzioni durante la scelta dei bersagli. A 844x390 con 4 giocatori e a 750x340 con 6 la striscia non toglie nulla alla UI.
 
 ### 6.5 Ritorno al Builder
 
-Basta rimuovere l'iframe: il Builder resta montato e conserva il suo stato. Conviene poi cancellare da IndexedDB `phase-game:<id>` e `phase-game-checkpoints:<id>`, e usare un id nuovo a ogni avvio.
-
-Dal menu di phase.rs si può scegliere "Main Menu", che porta l'iframe su `/`. L'app se ne accorge da `iframe.contentWindow.location.pathname` e può tornare al Builder.
+Basta rimuovere l'iframe: il Builder resta montato e conserva il suo stato. Succede con "Modifica board" e con ogni uscita di phase.rs: menu principale, concessione, fine partita e rivincita portano tutte a un indirizzo diverso da quello della partita, e `seat.ts` lo segnala.
 
 ### 6.6 Limiti della UI di phase.rs
 
 - **L'Undo non funziona con la pila piena.** Registra solo passaggi, attacchi, blocchi e abilità attivate a pila vuota (`client/src/constants/game.ts:20`). Per riprovare una risposta si ricarica lo scenario.
 - Con Full Control i pulsanti "Resolve all" e "End turn" si fermano subito: è una regola del motore.
+- Un tocco dato a un pulsante mentre la sua scritta sta cambiando viene ignorato di proposito (`client/src/components/board/useCornerPressGuard.ts`): non è un difetto, basta ripeterlo. Lo smoke test fa lo stesso.
 - Sotto i 1024 px la mano si gioca toccandola, poi scegliendo la carta nel pannello che si apre.
 - Si vede il board di un avversario alla volta. Con 5-6 giocatori il pannello della pila copre l'ultimo avversario, ma si può ridurre o spostare.
 
 ### 6.7 Tempi e memoria
 
-Due misure per riga, su questo Mac, con il motore di release: 4 giocatori, 48 carte diverse in gioco, file locali. Il tempo va dall'apertura dell'iframe al tavolo giocabile e non comprende la costruzione del board nel worker. Una pagina vuota usa già 0,25 GB.
+Due misure per riga, su questo Mac, con il motore di release: 4 giocatori, 48 carte diverse in gioco, file locali. Il tempo va dall'apertura dell'iframe al tavolo giocabile. Una pagina vuota usa già 0,25 GB.
 
 | Carte caricate nell'iframe | Tempo | Memoria, picco | Memoria, a regime |
 |---|---|---|---|
@@ -240,6 +301,8 @@ Cosa pesa:
 | Motore WASM | 58 MB | 13,8 MB | circa 110 MB |
 | Indici delle immagini | 42 MB | 3,8 MB | circa 30 MB |
 | Immagini, prese da Scryfall | nessuno | 0,3 MB per 24 carte | non distinguibile dal rumore |
+
+Prima dell'iframe c'è la costruzione del board nel worker: circa 3 secondi, quasi tutti per caricare il motore e le regole delle carte. Le due fasi non si sommano, perché il worker si chiude. In una misura sull'app completa, con 4 giocatori e 40 carte, il processo della pagina è arrivato a 1,0 GB durante la costruzione e a 1,35 GB durante la partita.
 
 La memoria è il rischio principale per i telefoni. Il risparmio più grande a portata di mano è caricare solo le regole delle carte in gioco.
 
@@ -304,14 +367,18 @@ A ogni aggiornamento li controllano la compilazione e i test di `npm run update:
 
 | Punto di contatto | Dove | Come ci si accorge di un cambiamento |
 |---|---|---|
-| Funzioni del motore | `crates/engine-wasm/src/lib.rs` | type-check, contract test |
-| Comandi di debug | `crates/engine/src/types/actions.rs:1289` | type-check, contract test |
-| `commander_cast_count`, `commander_damage` | `crates/engine/src/types/game_state.rs:38743`, `:38909` | contract test |
+| Funzioni del motore | `crates/engine-wasm/src/lib.rs` | type-check, `scenario.test.ts` |
+| Comandi di debug e domande in `waiting_for` | `crates/engine/src/types/actions.rs:1289` | `scenario.test.ts` |
+| Campi scritti nello stato (sezione 5.2) | `crates/engine/src/types/game_state.rs` | `scenario.test.ts` |
+| Id 18446744073709551615 dentro le carte, e funzioni che rileggono uno stato | `client/src/adapter/engine-worker.ts` | type-check, `scenario.test.ts` e smoke test, che usano Yuna |
+| Testo dei rifiuti dei mazzi, da cui si ricava il posto e il motivo | risposta di `initialize_game` | `scenario.test.ts` |
 | `derived.unique_authorized_submitter` | `crates/engine/src/game/derived_views.rs:1766` | contract test |
 | Alias `@wasm/engine` | `client/vite.config.ts:364` | la build si ferma con un errore |
 | Ingresso `src/main.tsx` | `client/index.html:51` | la build si ferma con un errore |
 | `GAME_MODE_TRAITS`, `useGameStore` | `client/src/stores/gameStore.ts:139` | type-check |
-| `activePlayerId` | `client/src/stores/multiplayerStore.ts:1751` | type-check |
+| `activePlayerId`, `playerNames` | `client/src/stores/multiplayerStore.ts:1751` | type-check, smoke test |
+| Traduzione `player.you` | `client/src/i18n/locales/*/game.json` | smoke test |
+| Indirizzo che cambia uscendo dalla partita | `client/src/App.tsx` | `ports.test.ts` |
 | Partite salvate in IndexedDB | `client/src/services/gamePersistenceStore.ts:9` | smoke test |
 | Indirizzo `/game/:id?mode=local&players=N` | `client/src/App.tsx:156`, `client/src/pages/GamePage.tsx:368` | smoke test |
 | `config.js` | `client/index.html:50` | smoke test |
@@ -326,7 +393,7 @@ I comandi sono descritti nel [README](README.md). Le scelte che contano:
 - **Compila GitHub Actions** (`.github/workflows/phase-build.yml`), con motore, dati carte e UI dallo stesso commit: con uno schema diverso il caricamento dei dati fallisce. phase.rs pubblica il motore di ogni release, ma non il file JavaScript che gli corrisponde in una forma riutilizzabile; gli artifact della sua CI contengono entrambi, ma scadono dopo un giorno.
 - **Gli strumenti seguono phase.rs.** Rust, wasm-bindgen, Binaryen e pnpm sono installati nelle versioni indicate dai suoi file, quindi un aggiornamento non richiede modifiche nostre.
 - **Una build è identificata da due valori**: il commit di phase.rs e l'impronta dei nostri file che ne fanno parte (`scripts/phase/inputs.sh`). `src/adapters/phase/version.json` registra quelli in uso.
-- **Tempi**, scaricamento e test compresi: 25-35 minuti per un commit nuovo, circa 5 se cambiano solo i nostri file, perché motore e dati carte restano in cache. Ci finiscono appena compilati, quindi un errore in un passaggio successivo non costringe a ricompilarli. La cache vale per il ramo che l'ha creata, o per tutti se è `main`, e scade dopo 7 giorni senza uso.
+- **Tempi**, scaricamento e test compresi: 25-35 minuti per un commit nuovo, circa 5 se cambiano solo i nostri file, perché motore e dati carte restano in cache. Ci finiscono appena compilati, quindi un errore in un passaggio successivo non costringe a ricompilarli. La cache vale per il ramo che l'ha creata, o per tutti se è `main`, e scade dopo 7 giorni senza uso. Una volta la macchina di GitHub si è bloccata ed è stata fermata al limite di 60 minuti: in quel caso basta ripetere il comando.
 - **Gli artifact restano su GitHub 90 giorni.** Dopo, `npm run setup:phase` ricompila lo stesso commit.
 
 Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
@@ -345,14 +412,13 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 - Declare Blockers non è nel selettore di fase: servirebbero nel Builder gli attaccanti e i giocatori attaccati.
 - Lo Stack non è una zona di destinazione: la magia si mette in mano e si lancia nella simulazione. Per averla già in pila il Builder dovrebbe chiedere bersagli e modalità.
 
-**Milestone 3**
+**Milestone 3** (completata)
 
+- Scelto Full Control: ogni posto passa a mano. Standard sarebbe più rapido ma con passaggi automatici, il contrario del controllo manuale chiesto dal piano.
 - Del `BoardState` non fanno parte del board da simulare `pool` (carte ancora senza una zona) e `benched` (giocatori usciti abbassandone il numero).
-- L'ordine di inserimento delle carte è quello dei loro `id`, crescenti su tutto il board.
-- `counters` di un planeswalker è la fedeltà attuale, non la differenza da quella stampata (`info.loyalty`).
-- Le librerie fittizie non richiedono lavoro: sono i mazzi usati per l'avvio.
-- Decidere tra Full Control, in cui ogni posto passa a mano, e Standard, più rapido ma con passaggi automatici.
 
 **Milestone 4**
 
 - Provare presto la memoria su un telefono reale. Se non basta, dare all'iframe solo le regole delle carte in gioco: il picco scende di circa 0,4 GB (sezione 6.7). Il workflow potrebbe dividere `card-data.json` in parti, così l'app scarica solo quelle che servono. Va deciso come consegnarle, perché la UI legge sempre `/phase/card-data.json`.
+- Librerie più corte (20 carte invece di 99) dimezzerebbero il tempo di ogni lettura dello stato, da 14 a 6 ms su questo Mac. Il formato pretende però mazzi da 100, quindi le carte in più andrebbero tolte dopo l'avvio.
+- Installare la PWA richiede https: `npm run dev` aperto dal telefono sulla rete di casa non basta.
