@@ -18,6 +18,8 @@
     "update:phase": "node scripts/phase/update.ts"
   },
   "dependencies": {
+    "onnxruntime-web": "1.31.1",
+    "paddleocr": "1.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
