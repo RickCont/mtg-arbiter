@@ -149,7 +149,9 @@ async function main(): Promise<void> {
   }
   console.log(commit === version.commit ? `Installazione di phase.rs ${short(commit)}` : `phase.rs: ${short(version.commit)} → ${short(commit)}`);
 
-  vendor("fetch", "--quiet", "--depth", "1", "origin", commit);
+  // Con setup:phase, o riprovando, il commit c'è già: richiederlo a GitHub costerebbe mezzo minuto.
+  const present = spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`], { cwd: VENDOR }).status === 0;
+  if (!present) vendor("fetch", "--quiet", "--depth", "1", "origin", commit);
   checkPatches(VENDOR, commit, path.join(ROOT, "patches"));
   const dir = await obtain(build);
 
