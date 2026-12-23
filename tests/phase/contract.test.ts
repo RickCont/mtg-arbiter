@@ -41,7 +41,8 @@ describe("comandi di debug", () => {
   test("creano carte in ogni zona e ne impostano lo stato", () => {
     startGame(4);
     for (const zone of ["Hand", "Battlefield", "Graveyard", "Exile"]) {
-      expect(state().objects[create("Hill Giant", 2, zone)]).toMatchObject({ name: "Hill Giant", owner: 2, zone });
+      const id = create("Hill Giant", 2, zone);
+      expect(state().objects[id]).toMatchObject({ name: "Hill Giant", owner: 2, zone });
     }
     const giant = create("Hill Giant", 1, "Battlefield");
     expect(state().objects[giant].summoning_sick).toBe(true);
@@ -53,7 +54,8 @@ describe("comandi di debug", () => {
     debug("Attach", { object_id: aura, target: { type: "Object", data: giant } });
     debug("SetLife", { player_id: 3, life: 12 });
     const { objects, players } = state();
-    expect(objects[giant]).toMatchObject({ summoning_sick: false, tapped: true, controller: 3, owner: 1, attachments: [aura] });
+    expect(objects[giant]).toMatchObject({ tapped: true, controller: 3, owner: 1, attachments: [aura] });
+    expect(objects[giant].summoning_sick).toBeFalsy(); // i valori false non vengono esportati
     expect(JSON.stringify(objects[giant].counters)).toMatch(/P1P1\D*2/);
     expect(players[3].life).toBe(12);
   });
@@ -103,7 +105,7 @@ describe("chi deve agire", () => {
     for (let seat = 0; seat < players; seat++) create("Lightning Bolt", seat, "Hand");
     for (let seat = 0; seat < players; seat++) {
       expect(wasm.get_game_state().derived.unique_authorized_submitter).toBe(seat);
-      const view = wasm.get_filtered_game_state(seat);
+      const view = wasm.get_filtered_game_state(seat).state;
       const visible = view.players.map((p: Json) => p.hand.some((id: number) => view.objects[id]?.name === "Lightning Bolt"));
       expect(visible).toEqual(Array.from({ length: players }, (_, i) => i === seat));
       expect(JSON.stringify(wasm.get_legal_actions_for_viewer_js(seat))).toContain("PassPriority");

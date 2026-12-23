@@ -1,6 +1,6 @@
 # Note di architettura: integrazione con phase.rs
 
-Risultato della Milestone 0 di [PLAN.md](PLAN.md): come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato.
+Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate con la 0B.
 
 I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (23/12/2026); i numeri di riga valgono solo per quel commit. "Hot-seat" indica una partita in cui una sola persona gioca tutti i posti dallo stesso schermo. I posti sono P1-P6 nell'app e 0-5 nel motore.
 
@@ -8,7 +8,7 @@ I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (
 
 - **Non serve nessuna patch a phase.rs.** Bastano la sua configurazione di build e codice nostro attorno.
 - **Il board si costruisce con i comandi di debug**, in un'istanza del motore nostra che si chiude subito dopo. Lo stato esportato arriva alla UI come se fosse una partita salvata.
-- **La UI di phase.rs è una build separata**, mostrata in un iframe servito dalla stessa origine sotto `/phase/`.
+- **La UI di phase.rs è una build separata**, compilata da GitHub Actions (sezione 10) e mostrata in un iframe servito dalla stessa origine sotto `/phase/`.
 - **L'hot-seat si ottiene con due moduli nostri** (circa 30 righe di codice), inseriti dalla nostra configurazione di build. La vista segue sempre chi deve agire.
 - Con questa struttura lo scenario di accettazione della Milestone 3 funziona già nella UI di phase.rs con 2, 4, 5 e 6 giocatori, a 844x390, con input reale.
 - **La zona Stack e la fase Declare Blockers non si possono impostare direttamente** (sezione 5.4): il piano le esclude dalla prima versione del Builder.
@@ -29,11 +29,11 @@ I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (
 
 Condizioni: Chrome headless su un Mac M2 con 8 GB, motore WASM prodotto dalla CI di phase.rs per lo stesso commit (profilo di test `wasm-e2e`, 165 MB), dati carte pubblicati il 23/12/2026 (36.409 voci).
 
+Dalla Milestone 0B le prove essenziali sono automatiche e usano il motore di release: `tests/phase/contract.test.ts` per il motore, `tests/phase/smoke.test.ts` per lo scenario della Milestone 3 nella UI, con 4 e 5 giocatori.
+
 **Non provato:**
 
 - telefoni reali e Safari/iOS (memoria, audio, bordi dello schermo);
-- il motore compilato in modalità release;
-- la compilazione di phase.rs su questo Mac, dove Rust non è installato;
 - i token e la gran parte delle carte: le prove ne hanno usate circa 50.
 
 ## 3. Risposte alle domande della milestone
@@ -161,7 +161,7 @@ Partire con la pila o il combattimento già in corso è comunque possibile: il l
 
 ### 6.1 Build
 
-La nostra configurazione Vite importa quella di phase.rs e la modifica in memoria (codice nell'appendice):
+La nostra configurazione Vite (`src/adapters/phase/simulator/vite.config.mts`) importa quella di phase.rs e la modifica in memoria:
 
 | Modifica | Motivo |
 |---|---|
@@ -170,15 +170,15 @@ La nostra configurazione Vite importa quella di phase.rs e la modifica in memori
 | Via la compressione | Inutile per la build locale |
 | Alias `@wasm/engine` verso il nostro modulo | Hot-seat (6.3) |
 | Un `import` in più in coda a `client/src/main.tsx` | Hot-seat (6.3) |
-| Variabili `CARD_DATA_URL=/phase/card-data.json` e `DATA_BASE_URL=/phase` | Percorsi dei dati |
 
-File da servire oltre alla build:
+Il workflow imposta le variabili previste da phase.rs per i percorsi (`CARD_DATA_URL`, `DATA_BASE_URL`, `ENGINE_WASM_URL`) e aggiunge alla build:
 
-- `/phase/card-data.json`: i dati carte generati per lo stesso commit del motore.
-- `/phase/scryfall-data.json`: indice delle immagini, 40 MB (3,4 MB compresso con brotli). Senza, le carte mostrano solo il nome. Le immagini arrivano da scryfall.io, quindi richiedono la rete.
-- `/audio/`: copia della cartella `audio` della build nella radice del sito, perché gli effetti sonori usano percorsi assoluti.
+- `/phase/engine/`: il motore WASM con il suo file JavaScript. La UI e il nostro worker usano lo stesso file WASM, quindi si scarica una volta sola.
+- `/phase/card-data.json`: le regole delle carte.
+- `/phase/scryfall-data.json` e `/phase/scryfall-token-images.json`: indici delle immagini. Contengono solo gli indirizzi: le immagini si scaricano da scryfall.io durante la partita, quindi serve la rete. Senza indici le carte mostrano solo il nome.
+- `/audio/`: nella radice del sito e non sotto `/phase/`, perché gli effetti sonori usano percorsi assoluti.
 
-Altre richieste danno 404 senza conseguenze sulla partita: `/logo.webp`, `/feeds/*.json`, `/phase/decks.json`, `/phase/card-data-meta.json`.
+Altre richieste danno 404 senza conseguenze sulla partita: `/logo.webp`, `/feeds/*.json`, `/phase/decks.json`.
 
 ### 6.2 Consegna dello stato
 
@@ -191,7 +191,7 @@ L'app e phase.rs condividono localStorage e IndexedDB: le nostre chiavi devono a
 
 ### 6.3 Hot-seat
 
-phase.rs ha una modalità `local` senza AI, ma la sua UI legge sempre la partita dal posto 0: al primo passaggio di priorità resta bloccata su P2. Due moduli nostri risolvono il problema:
+phase.rs ha una modalità `local` senza AI, ma la sua UI legge sempre la partita dal posto 0: al primo passaggio di priorità resta bloccata su P2. Due moduli nostri, in `src/adapters/phase/simulator/`, risolvono il problema:
 
 - `engine.ts` prende il posto di `@wasm/engine` e fa sì che stato e azioni legali letti dalla UI siano quelli di chi deve agire;
 - `seat.ts` mantiene aggiornato il posto locale negli store della UI.
@@ -239,8 +239,8 @@ La memoria è il rischio principale per i telefoni. Il motore di release dovrebb
 
 `scripts/gen-card-data.sh` produce i due file da cui generare l'indice locale:
 
-- `coverage-data.json`: `cards[].card_name` e `cards[].supported`;
-- `card-data.json`: nome, costo, tipi, identità di colore, `scryfall_oracle_id`, legalità.
+- `coverage-data.json`, nella radice della build: `cards[].card_name` e `cards[].supported`;
+- `card-data.json`, in `public/phase/`: nome, costo, tipi, identità di colore, `scryfall_oracle_id`, legalità.
 
 Regole per costruirlo, verificate sui dati del 23/12/2026:
 
@@ -308,14 +308,25 @@ Da ricontrollare a ogni aggiornamento:
 | Attributi `data-player-hud*` | `client/src/components/board/PlayerArea.tsx:773`, `client/src/components/hud/PlayerHud.tsx:271` | smoke test |
 | `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | generazione dell'indice |
 
-## 10. Effetti sulle milestone successive
+## 10. Build e aggiornamento
 
-**Milestone 0B**
+I comandi sono descritti nel [README](README.md). Le scelte che contano:
 
-- Versioni richieste: Rust `nightly-2026-11-19` con target `wasm32-unknown-unknown`, `wasm-bindgen-cli` 0.2.121, pnpm 9.15.9.
-- Gli script di phase.rs riscrivono file tracciati da git, come `client/src/wasm/*.d.ts`: la copia di build serve anche senza patch.
-- La compilazione avviene con GitHub Actions nel nostro repository. phase.rs pubblica il motore di ogni release, ma non il file JavaScript che gli corrisponde in una forma riutilizzabile; gli artifact della sua CI contengono entrambi, ma scadono dopo un giorno.
-- Dati carte e motore devono venire dallo stesso commit: con uno schema diverso il caricamento fallisce.
+- **Compila GitHub Actions** (`.github/workflows/phase-build.yml`), con motore, dati carte e UI dallo stesso commit: con uno schema diverso il caricamento dei dati fallisce. phase.rs pubblica il motore di ogni release, ma non il file JavaScript che gli corrisponde in una forma riutilizzabile; gli artifact della sua CI contengono entrambi, ma scadono dopo un giorno.
+- **Gli strumenti seguono phase.rs.** Rust, wasm-bindgen, Binaryen e pnpm sono installati nelle versioni indicate dai suoi file, quindi un aggiornamento non richiede modifiche nostre.
+- **Una build è identificata da due valori**: il commit di phase.rs e l'impronta dei nostri file che ne fanno parte (`scripts/phase/inputs.sh`). `src/adapters/phase/version.json` registra quelli in uso.
+- **Tempi**: @@FULL@@ per un commit nuovo, @@UI@@ se cambiano solo i nostri file, perché motore e dati carte restano in cache.
+- **Gli artifact restano su GitHub 90 giorni.** Dopo, `npm run setup:phase` ricompila lo stesso commit.
+
+Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
+
+| Percorso | Contenuto |
+|---|---|
+| `public/phase/`, `public/audio/` | Ciò che si serve al browser (sezione 6.1). `public` è la cartella pubblica di Vite, quindi non serve un server nostro |
+| `coverage-data.json` | Carte supportate, per l'indice della Milestone 2 |
+| `build.json` | Commit, data e impronta |
+
+## 11. Effetti sulle milestone successive
 
 **Milestone 1 e 2** (già recepite nel piano)
 
@@ -330,115 +341,3 @@ Da ricontrollare a ogni aggiornamento:
 **Milestone 4**
 
 - Provare presto la memoria su un telefono reale. Se non basta, servire all'iframe solo i dati delle carte in gioco: funziona, ma va deciso come generarli.
-
-## Appendice: codice provato
-
-Prototipi usati nelle prove, con i percorsi adattati al progetto. `<phase>` è la copia di build di phase.rs.
-
-`src/adapters/phase/simulator/engine.ts`
-
-```ts
-import * as engine from "@wasm/engine-upstream";
-export * from "@wasm/engine-upstream";
-export { default } from "@wasm/engine-upstream";
-
-type State = { derived?: { unique_authorized_submitter?: number } } | null;
-
-/** Chi deve agire secondo il motore; posto 0 quando non c'è nessuno (partita finita). */
-const actingSeat = (state: State): number => state?.derived?.unique_authorized_submitter ?? 0;
-
-export function get_game_state(): ReturnType<typeof engine.get_game_state> {
-  const state = engine.get_game_state();
-  const seat = actingSeat(state);
-  return seat === 0 ? state : engine.get_filtered_game_state(seat);
-}
-
-export function get_legal_actions_for_viewer_js(
-  _viewer: number,
-): ReturnType<typeof engine.get_legal_actions_for_viewer_js> {
-  return engine.get_legal_actions_for_viewer_js(actingSeat(engine.get_game_state()));
-}
-```
-
-`src/adapters/phase/simulator/seat.ts`
-
-```ts
-import { GAME_MODE_TRAITS, useGameStore } from "@phase/stores/gameStore";
-import { useMultiplayerStore } from "@phase/stores/multiplayerStore";
-
-// Una partita locale prende il posto dallo store, come una online, invece di essere sempre il posto 0.
-Object.assign(GAME_MODE_TRAITS.local, { seat: "wire-assigned" });
-
-function followActingSeat(): void {
-  const seat = useGameStore.getState().gameState?.derived?.unique_authorized_submitter ?? 0;
-  if (useMultiplayerStore.getState().activePlayerId !== seat) {
-    useMultiplayerStore.setState({ activePlayerId: seat });
-  }
-}
-useGameStore.subscribe(followActingSeat);
-useMultiplayerStore.subscribe(followActingSeat);
-```
-
-`vite.phase.config.mts` (l'estensione `.mts` è necessaria). Si esegue da `<phase>/client`.
-
-```ts
-import path from "node:path";
-import upstream from "<phase>/client/vite.config";
-
-const CLIENT = "<phase>/client"; // percorso assoluto
-const OURS = "<progetto>/src/adapters/phase/simulator"; // percorso assoluto
-const ENTRY = `${CLIENT}/src/main.tsx`;
-const flat = (p: any): any[] => (Array.isArray(p) ? p.flatMap(flat) : p ? [p] : []);
-
-export default async (env: any) => {
-  const config: any = await (typeof upstream === "function" ? (upstream as any)(env) : upstream);
-  const upstreamEngine = config.resolve?.alias?.["@wasm/engine"];
-  if (!upstreamEngine) throw new Error("phase.rs non usa più l'alias @wasm/engine");
-  config.resolve.alias = {
-    ...config.resolve.alias,
-    "@wasm/engine": path.join(OURS, "engine.ts"),
-    "@wasm/engine-upstream": upstreamEngine,
-    "@phase": path.join(CLIENT, "src"),
-  };
-
-  let entries = 0;
-  config.plugins = [
-    {
-      name: "arbiter:no-service-worker",
-      enforce: "pre",
-      resolveId: (id: string) => (id === "virtual:pwa-register" ? "\0no-sw" : null),
-      load: (id: string) =>
-        id === "\0no-sw" ? "export const registerSW = () => async () => {};" : null,
-    },
-    {
-      name: "arbiter:hot-seat",
-      enforce: "pre",
-      transform(code: string, id: string) {
-        if (id !== ENTRY) return null;
-        entries++;
-        return { code: `${code}\nimport ${JSON.stringify(path.join(OURS, "seat.ts"))};\n`, map: null };
-      },
-      buildEnd(error?: Error) {
-        if (!error && entries !== 1) throw new Error("Punto di ingresso di phase.rs non trovato");
-      },
-    },
-    ...flat(await Promise.all(flat(config.plugins))).filter(
-      (p) => !/compress|vite-plugin-pwa/i.test(p.name ?? ""),
-    ),
-  ];
-
-  config.base = "/phase/";
-  config.build = { ...config.build, outDir: "<uscita>", emptyOutDir: true, reportCompressedSize: false };
-  return config;
-};
-```
-
-`config.js`, servito come `/phase/config.js` al posto di quello di phase.rs
-
-```js
-window.__PHASE_CONFIG__ = {};
-{
-  const target = new URLSearchParams(location.search).get("open");
-  if (target) history.replaceState(null, "", target);
-}
-```
