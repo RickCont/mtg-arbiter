@@ -33,7 +33,7 @@ npm run dev
 3. scarica il risultato in `.phase/` ed esegue contract test e smoke test;
 4. se tutto passa, registra la nuova versione in un commit separato.
 
-Se un passaggio non riesce, resta in uso la versione precedente. Se viene interrotto durante la compilazione, basta rieseguirlo: riprende quella in corso.
+Se un passaggio non riesce, resta in uso la versione precedente. Per riprovare va indicato lo stesso commit, per esempio `npm run update:phase -- 5015f3e`: riprende la compilazione in corso, o riusa ciò che è già compilato. Senza commit si passa all'ultimo, che nel frattempo può essere cambiato.
 
 La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simulator`, le patch e il workflow. Dopo averli modificati servono un commit, `git push` e `npm run setup:phase`.
 

@@ -132,15 +132,19 @@ function record(build: BuildId, dir: string): void {
   }
 }
 
+/** Il comando per riprovare con lo stesso commit: senza indicarlo si passerebbe all'ultimo, da compilare da capo. */
+let retry = "";
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  const setup = args.includes("--setup");
   if (!existsSync(path.join(VENDOR, ".git"))) git("submodule", "update", "--init", "vendor/phase");
   if (vendor("status", "--porcelain")) {
     throw new Error("vendor/phase contiene modifiche fatte a mano: va riportato allo stato originale.");
   }
 
   const inputs = inputsOf();
-  const commit = args.includes("--setup") ? version.commit : gh("api", `repos/phase-rs/phase/commits/${args[0] ?? "main"}`, "-q", ".sha");
+  const commit = setup ? version.commit : gh("api", `repos/phase-rs/phase/commits/${args[0] ?? "main"}`, "-q", ".sha");
   const build = { commit, inputs };
   const previous = buildDir(version);
   if (buildDir(build) === previous && existsSync(previous)) {
@@ -148,6 +152,8 @@ async function main(): Promise<void> {
     return;
   }
   console.log(commit === version.commit ? `Installazione di phase.rs ${short(commit)}` : `phase.rs: ${short(version.commit)} → ${short(commit)}`);
+
+  retry = `\nPer riprovare: npm run ${setup ? "setup:phase" : `update:phase -- ${short(commit)}`}`;
 
   // Con setup:phase, o riprovando, il commit c'è già: richiederlo a GitHub costerebbe mezzo minuto.
   const present = spawnSync("git", ["cat-file", "-e", `${commit}^{commit}`], { cwd: VENDOR }).status === 0;
@@ -171,6 +177,6 @@ try {
   await main();
 } catch (error) {
   const { stderr, message } = error as { stderr?: string; message: string };
-  console.error(`\n${stderr?.trim() || message}\n\nResta in uso phase.rs ${short(version.commit)}.`);
+  console.error(`\n${stderr?.trim() || message}\n\nResta in uso phase.rs ${short(version.commit)}.${retry}`);
   process.exitCode = 1;
 }

@@ -31,14 +31,15 @@ jobs:
           echo "inputs=$(sh scripts/phase/inputs.sh)" >> "$GITHUB_OUTPUT"
 
   # Motore e dati carte dipendono solo dal commit di phase.rs: se cambiano solo i nostri file,
-  # la cache evita di ricompilarli.
+  # la cache evita di ricompilarli. Si salva appena sono pronti, prima di ogni altro passaggio:
+  # se poi qualcosa non riesce, per esempio per un errore di rete, non vanno persi.
   engine:
     name: Motore WASM
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: cache
         with:
           path: out
@@ -66,6 +67,11 @@ jobs:
           rustup toolchain install
           ./scripts/build-wasm.sh release
           mkdir -p ../out && cp client/src/wasm/* ../out/
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: out
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: engine
@@ -79,7 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: cache
         with:
           path: out
@@ -108,6 +114,11 @@ jobs:
         run: |
           mkdir -p ../../../out
           cp card-data.json card-data-meta.json coverage-data.json scryfall-data.json scryfall-token-images.json ../../../out/
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: out
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: cards
