@@ -5,9 +5,13 @@ Costruire una web app leggera (PWA) che funge da Board State Builder per phase.r
 Il flusso è diviso in due viste distinte:
 
 Builder View (Custom UI): Inserimento manuale rapido delle carte, assegnazione alle zone, impostazione di punti vita, fase e giocatore attivo.
-Simulation View (phase.rs UI): Iniezione dello stato costruito nel motore WASM e passaggio completo del controllo alla UI di phase.rs in modalità Hotseat/Sandbox (controllo manuale di entrambi i giocatori, AI disattivata).
+Simulation View (phase.rs UI): Iniezione dello stato costruito nel motore WASM e passaggio completo del controllo alla UI di phase.rs in modalità Hotseat/Sandbox (controllo manuale di tutti i giocatori, AI disattivata).
+
+Formato di riferimento: Commander multiplayer. 4 e 5 giocatori sono il caso d'uso principale, da progettare e testare fin dall'inizio. L'app supporta da 2 a 6 giocatori (limite di phase.rs per Commander), con 4 come default.
 
 Vincoli architetturali:
+
+Numero di giocatori mai fisso nel codice: Dominio, porte, adapter e UI lavorano su una lista di giocatori (players[]), mai su campi distinti P1/P2.
 
 Mobile Landscape-First: Tutta la UI del Builder deve essere progettata fin dal giorno 1 per schermi orizzontali da smartphone (es. 844x390px / 915x412px), con target touch >= 40px e zero scroll verticale superfluo. I primi test avverranno su PC usando la modalità responsive del browser.
 No OCR in Fase 1: Nessuna fotocamera o OCR ora. Tuttavia, l'inserimento carte deve passare attraverso un concetto di "Card Pool" (lista di carte selezionate da smistare nelle zone) così da poter innestare il futuro modulo fotografico senza rifare la UI.
@@ -58,16 +62,20 @@ Prima di scrivere codice applicativo, l'agente deve ispezionare il codebase di p
 Risultati preliminari (letti nel codice al commit 022f748 del 23/12/2026, non ancora provati a runtime):
 - Il JSON completo di GameState è molto grande e cambia spesso (43 degli ultimi 200 commit toccano game_state.rs). Non va costruito a mano.
 - Esistono comandi di debug adatti a costruire un board: CreateCard, SetTapped, SetSummoningSickness, ModifyCounters, SetLife, SetPhase, RemoveObject. In una partita locale è autorizzato a inviarli il giocatore 0, anche per oggetti dell'avversario.
-- Esiste una modalità "local" (hot-seat), ma la UI assegna sempre il posto 0 a chi gioca (usePlayerId.ts). Il controllo di P2 è quindi il primo candidato per una patch.
+- Esiste una modalità "local" (hot-seat), ma la UI assegna sempre il posto 0 a chi gioca (usePlayerId.ts). Il controllo degli altri giocatori è quindi il primo candidato per una patch.
 - SetPhase svuota lo stack e azzera il combattimento.
+- Il formato Commander di phase.rs accetta da 2 a 6 giocatori, con 40 punti vita e sconfitta a 21 danni da comandante. L'avvio di una partita accetta il numero di giocatori.
+- Non risultano comandi di debug per designare un comandante o impostare tassa e danni da comandante. Il comandante va quindi dichiarato nel mazzo all'avvio e poi spostato nella zona voluta (MoveToZone).
 - Il motore espone search_cards_js per la ricerca carte e import_game_state per caricare un salvataggio.
 
 [ ] Individuare lo schema esatto di GameState (o del formato JSON accettato da "Load Game State").
 [ ] Verificare come WasmAdapter inizializza una partita da uno stato custom.
 [ ] Provare a runtime la costruzione di un board con i comandi di debug, compresa la gestione di mulligan e mano iniziale.
 [ ] Verificare se è possibile partire con oggetti già sullo stack o con attaccanti già dichiarati. In caso contrario si parte dalla fase precedente, con le carte in mano, e si eseguono le azioni nella simulazione.
+[ ] Avviare una partita Commander locale con 4 e con 5 giocatori senza AI, verificando che si possa agire e passare priorità da ogni posto e vedere la mano di chi deve agire.
+[ ] Verificare come impostare danni da comandante e tassa già accumulati. Se non c'è un comando, valutare nell'adapter: esportazione dello stato dal motore, modifica dei soli campi interessati e reimportazione.
 [ ] Scegliere come montare la UI di phase.rs (import dei componenti o build separata), preferendo la soluzione con meno patch.
-[ ] Verificare se esiste già una modalità Hotseat / Pass-and-Play (controllo di entrambi i giocatori senza AI) o cosa serve per abilitarla.
+[ ] Verificare se esiste già una modalità Hotseat / Pass-and-Play (controllo di tutti i giocatori senza AI) o cosa serve per abilitarla.
 [ ] Individuare dove risiede l'elenco delle carte supportate dal motore (per limitare l'autocomplete solo alle carte realmente simulabili).
 
 Criterio di accettazione: Un file ARCHITECTURE_NOTES.md con lo schema minimo del GameState e la lista dei punti di integrazione esatti e delle eventuali patch necessarie, ciascuna motivata.
@@ -85,13 +93,16 @@ Milestone 1: Shell Applicativa & Layout Landscape
 [ ] Creare lo scheletro dell'app (React + TypeScript, coerente con il client di phase.rs).
 [ ] Implementare un router/switcher di stato a due modalità: BUILDER <-> SIMULATOR (con tasto rapido "Torna al Builder / Modifica Stato").
 [ ] Impostare il layout base della BUILDER view ottimizzato per landscape mobile (testato su PC in viewport 844x390px):
-Barra superiore compatta (max 48px): Selettore Giocatore Attivo (P1/P2), Selettore Fase/Step (es. Main 1, Declare Attackers, Declare Blockers, End Step), Punti Vita P1/P2, bottone primario "Avvia Simulazione".
-Area centrale divisa in 3 pannelli orizzontali:
+Barra superiore compatta (max 48px): Selettore Giocatore Attivo (da P1 a P6), Selettore Fase/Step (es. Main 1, Declare Attackers, Declare Blockers, End Step), numero di giocatori, bottone primario "Avvia Simulazione".
+Area centrale divisa in 2 pannelli:
 Sinistra (25%): Ricerca rapida + Card Pool temporaneo.
-Centro (37.5%): Zone Giocatore 1 (Battlefield, Hand, Graveyard, Exile).
-Destra (37.5%): Zone Giocatore 2 (Battlefield, Hand, Graveyard, Exile).
+Destra (75%): Board dei giocatori, composto da:
+- Una striscia di tab, una per giocatore, sempre visibile, con nome, punti vita e numero di permanenti. Un tap seleziona il giocatore.
+- Le zone del giocatore selezionato a tutta larghezza: Battlefield, Hand, Graveyard, Exile, Command Zone.
+Mostrare 4-5 board completi insieme a 844x390px renderebbe i target più piccoli di 40px: per questo si modifica un giocatore alla volta.
+[ ] Pannello compatto per giocatore: punti vita (default 40), danni ricevuti da ciascun comandante, tassa del comandante.
 
-Criterio di accettazione: Interfaccia navigabile su PC a 844x390px senza tagli, sovrapposizioni o scrollbar orizzontali.
+Criterio di accettazione: Interfaccia navigabile su PC a 844x390px con 4, 5 e 6 giocatori, senza tagli, sovrapposizioni o scrollbar orizzontali. Ogni giocatore è raggiungibile con un solo tap.
 
 Milestone 2: Indice Carte Locale & Inserimento Rapido
 [ ] Generare/importare un indice leggero in locale (solo name, id, types, mana_cost) delle carte supportate da phase.rs, esposto tramite la porta CardCatalog. L'indice è sempre generato dai dati di phase.rs, mai mantenuto a mano, così si aggiorna con npm run update:phase.
@@ -99,13 +110,14 @@ Milestone 2: Indice Carte Locale & Inserimento Rapido
 [ ] Implementare il flusso rapido:
 Digita 3-4 lettere -> seleziona carta (o premi Invio).
 La carta entra nel Card Pool (oppure assegnazione diretta 1-tap alla zona attiva).
-Tap su una carta nel Pool -> tap sulla zona di destinazione (P1/P2 Battlefield, Hand, Graveyard, Exile, Stack).
+Tap su una carta nel Pool -> tap sulla zona di destinazione (Battlefield, Hand, Graveyard, Exile, Command Zone del giocatore selezionato, oppure Stack). Per assegnare a un altro giocatore: tap sulla sua tab, poi sulla zona.
+[ ] Permettere di segnare una carta come comandante (anche due, per Partner e simili), in qualunque zona si trovi.
 [ ] Aggiungere controlli rapidi per le carte sul Battlefield (tap sulla carta per aprire un popover compatto):
 Toggle Tapped / Untapped
 Toggle Summoning Sickness (default: false per velocizzare il setup)
 Contatore rapido segnalini +1/+1 o fedeltà.
 
-Criterio di accettazione: L'utente riesce a ricreare un board con 6 carte tra i due giocatori in meno di 20 secondi usando solo mouse/tap.
+Criterio di accettazione: L'utente riesce a ricreare un board Commander con 4 giocatori e 12 carte totali in meno di 45 secondi, usando solo la tastiera per la ricerca e mouse/tap per il resto.
 
 Milestone 3: State Bridge & Handoff a phase.rs
 [ ] Implementare l'adapter PhaseScenarioLoader (porta ScenarioLoader), in due parti:
@@ -115,17 +127,18 @@ Milestone 3: State Bridge & Handoff a phase.rs
 [ ] Se il motore rifiuta un comando, mostrare quale carta o impostazione ha causato l'errore e restare nel Builder.
 [ ] Gestire automaticamente i campi "nascosti" con default sensati:
 Timestamp progressivi per i permanenti sul Battlefield: creare le carte nell'ordine di inserimento e lasciare che sia il motore ad assegnarli.
+Partita avviata in formato Commander con il numero di giocatori del board e l'ordine di turno dato dall'ordine dei posti.
 Priorità iniziale assegnata al Giocatore Attivo (o al controllore dell'ultimo oggetto in pila, se la Milestone 0 conferma che lo stack può essere popolato).
 Librerie fittizie (es. 10 carte base) per evitare che il motore dichiari sconfitta immediata per deck-out al primo pescaggio.
-[ ] Collegare il bottone "Avvia Simulazione": carica il board tramite ScenarioLoader e monta la UI di phase.rs tramite SimulatorView, in modalità controllo manuale per entrambi i giocatori.
+[ ] Collegare il bottone "Avvia Simulazione": carica il board tramite ScenarioLoader e monta la UI di phase.rs tramite SimulatorView, in modalità controllo manuale per tutti i giocatori. La vista segue chi deve agire e indica sempre chiaramente di chi si tratta.
 [ ] Aggiungere un pulsante "Reset / Modifica Board" per tornare alla BUILDER view mantenendo lo stato precedentemente configurato (utile per testare varianti dello stesso scenario).
 
-Criterio di accettazione: Creare uno scenario con 2 creature in campo, 1 istantaneo in mano a P1 e 1 counter in mano a P2 -> avviare la simulazione -> lanciare l'istantaneo, passare priorità, rispondere col counter e risolvere correttamente lo stack dentro la UI di phase.rs. Lo stesso scenario diventa lo smoke test automatico di npm run update:phase.
+Criterio di accettazione: Creare uno scenario Commander con 4 giocatori, un comandante per ciascuno, 2 creature in campo, 1 istantaneo in mano a P1 e 1 counter in mano a P3 (con il mana necessario) -> avviare la simulazione -> lanciare l'istantaneo con P1, passare priorità con P2, rispondere col counter da P3, far passare tutti i giocatori e risolvere correttamente lo stack dentro la UI di phase.rs. Lo stesso scenario diventa lo smoke test automatico di npm run update:phase, eseguito anche con 5 giocatori.
 
 Milestone 4: Adattamento Mobile Landscape & PWA
 [ ] Configurare manifest.json ("display": "standalone", "orientation": "landscape").
 [ ] Aggiungere un avviso non invasivo ("Ruota il telefono in orizzontale") se l'app viene aperta in portrait su mobile.
-[ ] Verificare l'usabilità touch della UI di phase.rs su smartphone reale in landscape; applicare eventuali override CSS mirati o, se non bastano, una patch secondo la sezione 1.2 (solo se pannelli laterali o pulsanti risultano tagliati su schermi da 6").
+[ ] Verificare l'usabilità touch della UI di phase.rs su smartphone reale in landscape con 4 e 5 giocatori; applicare eventuali override CSS mirati o, se non bastano, una patch secondo la sezione 1.2 (solo se pannelli laterali o pulsanti risultano tagliati su schermi da 6").
 
 Criterio di accettazione: App installabile come PWA su smartphone, usabile fluidamente in orizzontale dal setup alla risoluzione dello stack.
 
