@@ -148,11 +148,13 @@ Esito: milestone completata il 23/12/2026. Lo scenario del criterio è in tests/
 Limiti (sezione 5.7 di ARCHITECTURE_NOTES.md): le Aure si mettono in mano e si lanciano, gli Equipaggiamenti entrano staccati, e le carte che entrano con segnalini o con una scelta partono senza. Mancano ancora i token. Da provare su un telefono reale, nella Milestone 4: memoria e tempi di avvio.
 
 Milestone 4: Adattamento Mobile Landscape & PWA
-[ ] Configurare manifest.json ("display": "standalone", "orientation": "landscape").
-[ ] Aggiungere un avviso non invasivo ("Ruota il telefono in orizzontale") se l'app viene aperta in portrait su mobile.
+[x] Configurare manifest.json ("display": "standalone", "orientation": "landscape").
+[x] Aggiungere un avviso non invasivo ("Ruota il telefono in orizzontale") se l'app viene aperta in portrait su mobile.
 [ ] Verificare l'usabilità touch della UI di phase.rs su smartphone reale in landscape con 4 e 5 giocatori; applicare eventuali override CSS mirati o, se non bastano, una patch secondo la sezione 1.2 (solo se pannelli laterali o pulsanti risultano tagliati su schermi da 6").
 
 Criterio di accettazione: App installabile come PWA su smartphone, usabile fluidamente in orizzontale dal setup alla risoluzione dello stack.
+
+Esito provvisorio, 23/12/2026: tutto ciò che si può verificare senza un telefono è fatto; manca la prova su un telefono vero (INSTALL.md, sezione 4). Il manifest si chiama manifest.webmanifest, perché la cartella public è la build di phase.rs (sezione 11 di ARCHITECTURE_NOTES.md). Un service worker fa funzionare l'app anche senza rete, dopo la prima partita. tests/pwa/pwa.test.ts verifica sulla build vera che Chrome la consideri installabile e che, dopo una partita, ne avvii un'altra a server spento. Nella UI di phase.rs, a 844x390, 915x412 e 750x340 con 4 e 5 giocatori, pulsanti della partita e mano a tutto schermo restano sullo schermo, grandi a sufficienza e scoperti (tests/phase/mobile.test.ts): non sono serviti override né patch. npm run phone porta la build sul telefono in https, per installarla; provato in emulazione attraverso il tunnel: prima partita pronta in 35 secondi. Restano da misurare sul telefono memoria e tempi.
 
 Milestone 5 (Futura): Predisposizione Modulo Fotografia / OCR
 

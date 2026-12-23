@@ -283,6 +283,7 @@ Basta rimuovere l'iframe: il Builder resta montato e conserva il suo stato. Succ
 - Un tocco dato a un pulsante mentre la sua scritta sta cambiando viene ignorato di proposito (`client/src/components/board/useCornerPressGuard.ts`): non è un difetto, basta ripeterlo. Lo smoke test fa lo stesso.
 - Sotto i 1024 px la mano si gioca toccandola, poi scegliendo la carta nel pannello che si apre.
 - Si vede il board di un avversario alla volta. Con 5-6 giocatori il pannello della pila copre l'ultimo avversario, ma si può ridurre o spostare.
+- Le carte in mano sporgono dal fondo della colonna del tavolo, che ha `overflow: hidden`. Il tap di Playwright su un elemento prima lo porta in vista, e così fa scorrere quella colonna di 35-40 px: la mano a tutto schermo che si apre ha l'intestazione e il pulsante di chiusura fuori dallo schermo. Un dito non fa scorrere niente, quindi non serve correggere la UI; i test toccano un punto preciso, con `page.touchscreen.tap`.
 
 ### 6.7 Tempi e memoria
 
@@ -384,6 +385,7 @@ A ogni aggiornamento li controllano la compilazione e i test di `npm run update:
 | `config.js` | `client/index.html:50` | smoke test |
 | Preferenze | `client/src/stores/preferencesStore.ts:994` | smoke test |
 | Attributi `data-player-hud*` | `client/src/components/board/PlayerArea.tsx:773`, `client/src/components/hud/PlayerHud.tsx:271` | smoke test |
+| Attributi `data-action-button-panel`, `data-hand-card`, `data-hand-drawer-state` | `client/src/components/board/ActionButton.tsx:708`, `client/src/components/hand/MobileHandDrawer.tsx:114` | smoke test, `mobile.test.ts` |
 | `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | contract test, `tests/phase/catalog.test.ts` |
 
 ## 10. Build e aggiornamento
@@ -405,7 +407,28 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 | `coverage-data.json` | Carte supportate, da cui nasce l'indice |
 | `build.json` | Commit, data e impronta |
 
-## 11. Effetti sulle milestone successive
+## 11. PWA e telefono
+
+La cartella `public` di Vite è la build di phase.rs, quindi manifest, icone e service worker stanno in `static/`. Il plugin `scripts/pwa/plugin.ts` li serve con `npm run dev` e li aggiunge alla build alla radice del sito; nel service worker scrive l'elenco dei file di quella build. Le icone le disegna `scripts/pwa/icons.ts` da un unico SVG.
+
+| Cosa | Dove | Come |
+|---|---|---|
+| Pagine (`/`, `/phase/index.html`) | Rete, poi cache | Sempre l'ultima versione quando c'è rete. Senza rete, l'ultima scaricata; un indirizzo mai visto, come `/game/...` di una partita ricaricata, è la nostra app, come sul server |
+| File dell'app (JS, CSS, icone) | Cache `app-<impronta>` | Scaricati all'installazione del service worker, tranne quelli sopra 1 MB, che si tengono quando servono |
+| Build di phase.rs (`/phase/`, `/audio/`, `/cards.json`) | Cache `phase-<build>` | Più di 200 MB: si tengono man mano che servono. Cambiando build si scaricano di nuovo |
+| Immagini delle carte (Scryfall), audio a pezzi | Nessuna | Ci pensa la cache del browser |
+
+All'attivazione il service worker cancella le cache delle altre build. phase.rs ha un suo service worker, che la nostra build toglie (sezione 6.1): due service worker sullo stesso sito si contenderebbero le pagine.
+
+Il service worker si registra solo nella build: `npm run dev` non lo usa, e i test del browser girano lì. `tests/pwa/pwa.test.ts` prova la build vera con `vite preview`: Chrome la considera installabile (`Page.getInstallabilityErrors`, in un profilo normale: in incognito non installa niente) e, dopo una partita, ne avvia un'altra a server spento. Dentro Vitest `NODE_ENV` vale `test`, e la build non sarebbe di produzione: il test lo imposta a `production` per la durata della build.
+
+Installare la PWA e usare il service worker richiedono https, o `localhost`. Dal telefono, sulla rete di casa, l'app è in http: si usa, ma non si installa. `npm run phone` costruisce l'app, la serve con `vite preview` e la pubblica con un tunnel temporaneo di Cloudflare (`cloudflared tunnel --url`), che dà un indirizzo https a caso. Mai il server di sviluppo: chiunque avesse l'indirizzo leggerebbe i file del computer. Provato con Chrome nelle dimensioni di un telefono: installabile, service worker attivo, prima partita pronta in 35 secondi, con `card-data.json` compresso da Cloudflare (da 97 a 16 MB). Ogni avvio dà un indirizzo nuovo, quindi per il telefono un'altra app, con un altro board salvato.
+
+Nella UI di phase.rs, a 844x390, 915x412 e 750x340 e con 4 e 5 giocatori, i pulsanti della partita e la mano a tutto schermo stanno sullo schermo, abbastanza grandi e scoperti (`tests/phase/mobile.test.ts`). Non sono serviti override CSS né patch.
+
+In verticale il Builder è largo circa 550 px: su un telefono il browser allarga la pagina oltre lo schermo, e un elemento fisso in basso finisce fuori vista. L'avviso "Ruota il telefono in orizzontale" sta quindi in alto a sinistra. iOS ignora l'orientamento del manifest, Android lo rispetta solo nell'app installata.
+
+## 12. Effetti sulle milestone successive
 
 **Milestone 1 e 2** (già recepite nel piano)
 
@@ -417,8 +440,8 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 - Scelto Full Control: ogni posto passa a mano. Standard sarebbe più rapido ma con passaggi automatici, il contrario del controllo manuale chiesto dal piano.
 - Del `BoardState` non fanno parte del board da simulare `pool` (carte ancora senza una zona) e `benched` (giocatori usciti abbassandone il numero).
 
-**Milestone 4**
+**Milestone 4** (manca la prova su un telefono vero)
 
 - Provare presto la memoria su un telefono reale. Se non basta, dare all'iframe solo le regole delle carte in gioco: il picco scende di circa 0,4 GB (sezione 6.7). Il workflow potrebbe dividere `card-data.json` in parti, così l'app scarica solo quelle che servono. Va deciso come consegnarle, perché la UI legge sempre `/phase/card-data.json`.
 - Librerie più corte (20 carte invece di 99) dimezzerebbero il tempo di ogni lettura dello stato, da 14 a 6 ms su questo Mac. Il formato pretende però mazzi da 100, quindi le carte in più andrebbero tolte dopo l'avvio.
-- Installare la PWA richiede https: `npm run dev` aperto dal telefono sulla rete di casa non basta.
+- Installare la PWA richiede https: `npm run dev` aperto dal telefono sulla rete di casa non basta, per questo c'è `npm run phone` (sezione 11).
