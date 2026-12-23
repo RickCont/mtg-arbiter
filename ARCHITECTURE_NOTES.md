@@ -225,15 +225,23 @@ Dal menu di phase.rs si può scegliere "Main Menu", che porta l'iframe su `/`. L
 
 ### 6.7 Tempi e memoria
 
-Una misura per riga, su questo Mac, con file locali e motore di test: sono ordini di grandezza.
+Due misure per riga, su questo Mac, con il motore di release: 4 giocatori, 48 carte diverse in gioco, file locali. Il tempo va dall'apertura dell'iframe al tavolo giocabile e non comprende la costruzione del board nel worker. Una pagina vuota usa già 0,25 GB.
 
-| Dati carte caricati | Dall'avvio al tavolo giocabile | Picco di memoria della pagina |
-|---|---|---|
-| Solo le carte usate, nel worker e nell'iframe | 2,2 s | 1,1 GB |
-| Tutte nell'iframe, solo quelle usate nel worker | 3,5 s | 1,5 GB |
-| Tutte in entrambi | 6,6 s | 1,3 GB |
+| Carte caricate nell'iframe | Tempo | Memoria, picco | Memoria, a regime |
+|---|---|---|---|
+| Tutte (36.409) | 3,2 s | 1,5 GB | 1,05 GB |
+| Solo quelle in gioco | 1,9 s | 1,15 GB | 1,0 GB |
 
-La memoria è il rischio principale per i telefoni. Il motore di release dovrebbe ridurla: pesa 58 MB invece di 165 (16,9 MB compresso).
+Cosa pesa:
+
+| Contenuto | File | Compresso | Memoria |
+|---|---|---|---|
+| Regole delle carte (`card-data.json`) | 102 MB | 9,7 MB | circa 400 MB durante il caricamento |
+| Motore WASM | 58 MB | 13,8 MB | circa 110 MB |
+| Indici delle immagini | 42 MB | 3,8 MB | circa 30 MB |
+| Immagini, prese da Scryfall | nessuno | 0,3 MB per 24 carte | non distinguibile dal rumore |
+
+La memoria è il rischio principale per i telefoni. Il risparmio più grande a portata di mano è caricare solo le regole delle carte in gioco.
 
 ## 7. CardCatalog: carte supportate
 
@@ -340,4 +348,4 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 
 **Milestone 4**
 
-- Provare presto la memoria su un telefono reale. Se non basta, servire all'iframe solo i dati delle carte in gioco: funziona, ma va deciso come generarli.
+- Provare presto la memoria su un telefono reale. Se non basta, dare all'iframe solo le regole delle carte in gioco: il picco scende di circa 0,4 GB (sezione 6.7). Il workflow potrebbe dividere `card-data.json` in parti, così l'app scarica solo quelle che servono. Va deciso come consegnarle, perché la UI legge sempre `/phase/card-data.json`.
