@@ -1,0 +1,31 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+import { activeBuildDir } from "./scripts/phase/build-dir.ts";
+
+// La build di phase.rs contiene public/phase (la sua UI, il motore e i dati) e public/audio:
+// Vite le serve così come sono, all'indirizzo /phase/ e /audio/.
+const phase = activeBuildDir();
+if (!existsSync(phase)) console.warn("Manca la build di phase.rs: eseguire npm run setup:phase.");
+
+export default defineConfig({
+  plugins: [react()],
+  publicDir: path.join(phase, "public"),
+  test: {
+    projects: [
+      { extends: true, test: { name: "unit", include: ["tests/*.test.ts"] } },
+      {
+        extends: true,
+        test: {
+          // Contract test e smoke test: caricano il motore vero, quindi uno alla volta.
+          name: "phase",
+          include: ["tests/phase/*.test.ts"],
+          fileParallelism: false,
+          testTimeout: 120_000,
+          hookTimeout: 120_000,
+        },
+      },
+    ],
+  },
+});

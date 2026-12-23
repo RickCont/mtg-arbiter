@@ -158,19 +158,24 @@ jobs:
         run: >
           node_modules/.bin/vite build
           --config "$GITHUB_WORKSPACE/src/adapters/phase/simulator/vite.config.mts"
-          --outDir "$GITHUB_WORKSPACE/out" --emptyOutDir
+          --outDir "$GITHUB_WORKSPACE/out/public/phase" --emptyOutDir
       - uses: actions/download-artifact@v8
         with:
           name: cards
-          path: out
+          path: cards
+      # out/public ha la forma di una cartella pubblica: l'app serve /phase/ e /audio/ così come sono.
       - name: Pacchetto finale
         env:
           COMMIT: ${{ needs.prepare.outputs.commit }}
           INPUTS: ${{ needs.prepare.outputs.inputs }}
         run: |
-          mkdir out/engine
-          cp vendor/phase/client/src/wasm/engine_wasm* out/engine/
-          cp src/adapters/phase/simulator/config.js out/config.js
+          site=out/public/phase
+          mv $site/audio out/public/audio
+          mkdir $site/engine
+          cp vendor/phase/client/src/wasm/engine_wasm* $site/engine/
+          mv cards/coverage-data.json out/
+          mv cards/* $site/
+          cp src/adapters/phase/simulator/config.js $site/config.js
           cp vendor/phase/LICENSE-* vendor/phase/NOTICE out/
           date=$(git -C vendor/phase log -1 --format=%cs)
           printf '{"commit":"%s","date":"%s","inputs":"%s"}\n' "$COMMIT" "$date" "$INPUTS" | tee out/build.json
