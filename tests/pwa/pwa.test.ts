@@ -1,0 +1,77 @@
+// Milestone 4: la build dell'app è una PWA che si installa e che, dopo una partita, riparte anche senza rete.
+// Prova la build vera, servita da vite preview: npm run dev non registra il service worker.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { type BrowserContext, chromium, type Page } from "playwright-core";
+import { build, preview, type PreviewServer } from "vite";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { PHONE, press } from "../ui/builderPage.ts";
+
+let folder: string;
+let server: PreviewServer;
+let context: BrowserContext;
+
+beforeAll(async () => {
+  folder = mkdtempSync(path.join(tmpdir(), "mtg-arbiter-pwa-"));
+  const outDir = path.join(folder, "dist");
+  // Vitest imposta NODE_ENV=test, e così la build non sarebbe di produzione: niente service worker.
+  const environment = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    await build({ build: { outDir, emptyOutDir: true }, logLevel: "error" });
+  } finally {
+    process.env.NODE_ENV = environment;
+  }
+  server = await preview({ build: { outDir }, preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+  // Un profilo vero: in una finestra in incognito, come i contesti normali di Playwright, Chrome non installa app.
+  context = await chromium.launchPersistentContext(path.join(folder, "profile"), {
+    channel: "chrome", viewport: PHONE, hasTouch: true, isMobile: true, locale: "en-US",
+  });
+});
+
+afterAll(async () => {
+  await context?.close();
+  await server?.close();
+  if (folder) rmSync(folder, { recursive: true, force: true });
+});
+
+const ready = (page: Page) => page.locator("aside input:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
+
+/** Dall'avvio della simulazione al primo giocatore che agisce, nella UI di phase.rs. */
+async function play(page: Page): Promise<void> {
+  await press(page, "Avvia simulazione");
+  const rail = page.getByRole("region", { name: "Simulazione" }).getByRole("status");
+  await expect.poll(() => rail.innerText(), { timeout: 60_000 }).toMatch(/^Agisce\s+P1$/);
+  await page.frameLocator("iframe").locator("[data-hand-card], [data-player-hud]").first().waitFor({ timeout: 30_000 });
+  await press(page, "Modifica board");
+}
+
+test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita gioca anche senza rete", async () => {
+  const page = context.pages()[0] ?? (await context.newPage());
+  page.setDefaultTimeout(10_000);
+  const url = server.resolvedUrls!.local[0]!;
+  await page.goto(url);
+  await ready(page);
+
+  const cdp = await context.newCDPSession(page);
+  expect((await cdp.send("Page.getInstallabilityErrors")).installabilityErrors).toEqual([]);
+  const { data, errors } = await cdp.send("Page.getAppManifest");
+  expect(errors).toEqual([]);
+  expect(JSON.parse(data!)).toMatchObject({ display: "standalone", orientation: "landscape", start_url: "/" });
+
+  // Il service worker si attiva alla prima visita e da quella dopo controlla la pagina.
+  expect(await page.evaluate(() => navigator.serviceWorker.ready.then(({ active }) => active?.state))).toBe("activated");
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${url}sw.js`);
+  await play(page); // scarica la build di phase.rs, che il service worker tiene
+
+  // Senza server: è come essere senza rete, per la pagina e per il service worker.
+  await server.close();
+  await expect(fetch(url)).rejects.toThrow();
+  await page.reload();
+  await ready(page);
+  await expect(page.getByText("Elenco delle carte non disponibile").isVisible()).resolves.toBe(false);
+  await play(page);
+});

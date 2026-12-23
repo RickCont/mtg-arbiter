@@ -8,6 +8,11 @@ import { engineVersion } from "./adapters/phase/version.ts";
 import { localBoardRepository } from "./adapters/storage/localBoardRepository.ts";
 import { App } from "./ui/App.tsx";
 
+// Nella build, il service worker fa ripartire l'app anche senza rete (static/sw.js).
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch((error: unknown) => console.warn("Service worker non registrato", error));
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()}
