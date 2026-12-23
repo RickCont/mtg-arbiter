@@ -144,7 +144,9 @@ test("il riquadro di una carta la TAPpa, le dà debolezza e segnalini, e tutto r
   for (const step of ["aggiungi 5", "togli 1", "togli 1"]) await press(page, `Segnalini +1/+1: ${step}`);
   await press(page, "Chiudi");
   await field.card(/^Jace/).tap();
-  await press(page, "Fedeltà: aggiungi 1");
+  await press(page, "Fedeltà: togli 5"); // senza fedeltà non resterebbe sul Battlefield
+  expect(await page.getByRole("group", { name: "Fedeltà" }).locator("output").innerText()).toBe("1");
+  for (let i = 0; i < 3; i++) await press(page, "Fedeltà: aggiungi 1");
   await press(page, "Chiudi");
   const cards = ["Krenko, Mob Boss, TAPpata, debolezza da evocazione, segnalini +3", "Jace Beleren, segnalini 4"];
   expect(await field.cards()).toEqual(cards);

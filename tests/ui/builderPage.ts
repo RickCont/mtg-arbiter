@@ -7,8 +7,11 @@ import { openApp } from "../browser.ts";
 
 export const PHONE = { width: 844, height: 390 };
 
+/** L'app con una partita finta al posto del motore. */
+export const FAKE_SIMULATION = "tests/ui/ports.html";
+
 /** Avvia l'app per i test di un file. Dà la funzione che apre il Builder in una pagina nuova, su un board già salvato se serve. */
-export function useBuilder() {
+export function useBuilder(path = "") {
   let app: Awaited<ReturnType<typeof openApp>>;
   const pageErrors: string[] = [];
   beforeAll(async () => { app = await openApp(); });
@@ -25,7 +28,7 @@ export function useBuilder() {
       localBoardRepository({ getItem: () => null, setItem: save }).save(board);
     }
     await prepare?.(page);
-    await page.goto(app.url);
+    await page.goto(app.url + path);
     await page.locator("aside input:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
     return page;
   };

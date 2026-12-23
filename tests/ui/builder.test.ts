@@ -126,17 +126,3 @@ test("Declare Blockers non si può scegliere", async () => {
   ]);
   await page.context().close();
 });
-
-test("si va alla simulazione e si torna al Builder com'era", async () => {
-  const page = await openBuilder();
-  await tabs(page).nth(2).tap();
-  await press(page, "Punti vita: togli 1");
-  await press(page, "Avvia simulazione");
-  expect(await page.locator(".builder").isVisible()).toBe(false);
-  expect(await page.getByRole("region", { name: "Simulazione" }).textContent()).toContain("4 giocatori, turno di P1, Main 1.");
-  expect(await layoutProblems(page)).toEqual([]);
-  await press(page, "Torna al Builder");
-  expect(await selected(page)).toBe("P3");
-  expect(await tabs(page).nth(2).getAttribute("aria-label")).toContain("39 punti vita");
-  await page.context().close();
-});

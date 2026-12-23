@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { newBoard } from "../domain/board.ts";
 import type { EngineVersion } from "../domain/engineVersion.ts";
 import type { BoardRepository } from "../ports/BoardRepository.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
+import type { Scenario, ScenarioLoader } from "../ports/ScenarioLoader.ts";
+import type { SimulatorView } from "../ports/SimulatorView.ts";
 import { Builder } from "./Builder.tsx";
 import { Simulator } from "./Simulator.tsx";
+import { StartError, Starting } from "./StartPopups.tsx";
 import "./style.css";
 
 interface Props {
@@ -12,22 +15,37 @@ interface Props {
   boards: BoardRepository;
   /** Si carica mentre l'app è già utilizzabile. */
   catalog: Promise<CardCatalog>;
+  loader: ScenarioLoader;
+  simulator: SimulatorView;
 }
 
-export function App({ engineVersion, boards, catalog: loading }: Props) {
+type Simulation = { starting: AbortController } | { error: unknown } | { scenario: Scenario };
+
+export function App({ engineVersion, boards, catalog: loading, loader, simulator }: Props) {
   const [board, setBoard] = useState(() => boards.load() ?? newBoard());
   const [catalog, setCatalog] = useState<CardCatalog>();
   const [catalogFailed, setCatalogFailed] = useState(false);
-  const [simulating, setSimulating] = useState(false);
+  const [simulation, setSimulation] = useState<Simulation | null>(null);
+  const edit = useCallback(() => setSimulation(null), []);
   useEffect(() => boards.save(board), [boards, board]);
   useEffect(() => void loading.then(setCatalog, () => setCatalogFailed(true)), [loading]);
 
+  async function start() {
+    const starting = new AbortController();
+    setSimulation({ starting });
+    const outcome = await loader.load(board, starting.signal).then((scenario) => ({ scenario }), (error: unknown) => ({ error }));
+    if (!starting.signal.aborted) setSimulation(outcome);
+  }
+
   // Durante la simulazione il Builder resta montato: al ritorno è come lo si era lasciato.
+  const scenario = simulation && "scenario" in simulation ? simulation.scenario : undefined;
   return (
     <main>
       <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} engineVersion={engineVersion}
-        hidden={simulating} onChange={setBoard} onStart={() => setSimulating(true)} />
-      {simulating && <Simulator board={board} onExit={() => setSimulating(false)} />}
+        hidden={scenario !== undefined} onChange={setBoard} onStart={start} />
+      {simulation && "starting" in simulation && <Starting onCancel={() => { simulation.starting.abort(); edit(); }} />}
+      {simulation && "error" in simulation && <StartError board={board} error={simulation.error} onClose={edit} />}
+      {scenario && <Simulator view={simulator} scenario={scenario} onEdit={edit} />}
     </main>
   );
 }
