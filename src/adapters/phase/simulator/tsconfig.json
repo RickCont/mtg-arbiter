@@ -1,0 +1,24 @@
+{
+  "extends": "../../../../vendor/phase/client/tsconfig.app.json",
+  "compilerOptions": {
+    "incremental": false,
+    "tsBuildInfoFile": null,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@wasm/engine": ["./engine"],
+      "@wasm/engine-upstream": ["../../../../vendor/phase/client/src/wasm/engine_wasm"],
+      "@wasm/draft": ["../../../../vendor/phase/client/src/wasm/draft_wasm"],
+      "@phase/*": ["../../../../vendor/phase/client/src/*"]
+    }
+  },
+  "include": [],
+  "exclude": [],
+  "files": [
+    "../../../../vendor/phase/client/src/vite-env.d.ts",
+    "../../../../vendor/phase/client/src/main.tsx",
+    "../../../../vendor/phase/client/src/adapter/engine-worker.ts",
+    "../../../../vendor/phase/client/src/adapter/main-thread-engine.ts",
+    "./engine.ts",
+    "./seat.ts"
+  ]
+}

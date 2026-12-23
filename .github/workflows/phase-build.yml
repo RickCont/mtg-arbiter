@@ -1,0 +1,182 @@
+# Compila phase.rs per l'app: motore WASM, dati carte e UI, tutti dallo stesso commit.
+# Lo avviano npm run update:phase e npm run setup:phase.
+name: Build di phase.rs
+run-name: phase.rs ${{ inputs.commit || 'registrato' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit completo di phase.rs (vuoto = quello registrato in vendor/phase)
+        required: false
+  push:
+    paths: [.github/workflows/phase-build.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Versione da compilare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.ids.outputs.commit }}
+      inputs: ${{ steps.ids.outputs.inputs }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ids
+        env:
+          REQUESTED: ${{ inputs.commit }}
+        run: |
+          commit=${REQUESTED:-$(git rev-parse HEAD:vendor/phase)}
+          echo "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Serve il commit completo di phase.rs, non '$commit'"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "inputs=$(sh scripts/phase/inputs.sh)" >> "$GITHUB_OUTPUT"
+
+  # Motore e dati carte dipendono solo dal commit di phase.rs: se cambiano solo i nostri file,
+  # la cache evita di ricompilarli.
+  engine:
+    name: Motore WASM
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: out
+          key: phase-engine-${{ needs.prepare.outputs.commit }}
+      - uses: actions/checkout@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: phase-rs/phase
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: phase
+      - name: wasm-opt, nella versione scelta da phase.rs
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: ./phase/.github/actions/binaryen
+      - name: wasm-bindgen, nella versione del Cargo.lock di phase.rs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          version=$(grep -A1 '^name = "wasm-bindgen"$' phase/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          name=wasm-bindgen-$version-x86_64-unknown-linux-musl
+          curl -fsSL --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version/$name.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - name: Compilazione
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: phase
+        run: |
+          rustup toolchain install
+          ./scripts/build-wasm.sh release
+          mkdir -p ../out && cp client/src/wasm/* ../out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine
+          path: out
+          if-no-files-found: error
+          retention-days: 1
+
+  cards:
+    name: Dati carte
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/cache@v6
+        id: cache
+        with:
+          path: out
+          key: phase-cards-${{ needs.prepare.outputs.commit }}
+      - uses: actions/checkout@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: phase-rs/phase
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: phase
+      - name: Regole delle carte e copertura
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: phase
+        run: |
+          rustup toolchain install
+          ./scripts/gen-card-data.sh
+      - name: Indici delle immagini di Scryfall
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: phase
+        run: |
+          ./scripts/gen-scryfall-images.sh
+          ./scripts/gen-scryfall-token-images.sh
+      - name: File che servono all'app
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: phase/client/public
+        run: |
+          mkdir -p ../../../out
+          cp card-data.json card-data-meta.json coverage-data.json scryfall-data.json scryfall-token-images.json ../../../out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cards
+          path: out
+          if-no-files-found: error
+          retention-days: 1
+
+  ui:
+    name: UI e pacchetto finale
+    needs: [prepare, engine, cards]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: phase-rs/phase
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: vendor/phase
+      - name: Patch
+        run: |
+          for patch in patches/*.patch; do
+            [ -e "$patch" ] || continue
+            git -C vendor/phase apply "$PWD/$patch" || { echo "::error::$patch non si applica"; exit 1; }
+          done
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine
+          path: vendor/phase/client/src/wasm
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Dipendenze della UI
+        working-directory: vendor/phase/client
+        run: corepack enable && pnpm install --frozen-lockfile
+      - name: Type-check dei nostri moduli con quelli di phase.rs
+        run: vendor/phase/client/node_modules/.bin/tsc -p src/adapters/phase/simulator/tsconfig.json
+      - name: Build della UI
+        working-directory: vendor/phase/client
+        env:
+          CARD_DATA_URL: /phase/card-data.json
+          DATA_BASE_URL: /phase
+          ENGINE_WASM_URL: /phase/engine/engine_wasm_bg.wasm
+        run: >
+          node_modules/.bin/vite build
+          --config "$GITHUB_WORKSPACE/src/adapters/phase/simulator/vite.config.mts"
+          --outDir "$GITHUB_WORKSPACE/out" --emptyOutDir
+      - uses: actions/download-artifact@v8
+        with:
+          name: cards
+          path: out
+      - name: Pacchetto finale
+        env:
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          INPUTS: ${{ needs.prepare.outputs.inputs }}
+        run: |
+          mkdir out/engine
+          cp vendor/phase/client/src/wasm/engine_wasm* out/engine/
+          cp src/adapters/phase/simulator/config.js out/config.js
+          cp vendor/phase/LICENSE-* vendor/phase/NOTICE out/
+          date=$(git -C vendor/phase log -1 --format=%cs)
+          printf '{"commit":"%s","date":"%s","inputs":"%s"}\n' "$COMMIT" "$date" "$INPUTS" | tee out/build.json
+          du -ah out | sort -rh | head -20
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phase-${{ needs.prepare.outputs.commit }}-${{ needs.prepare.outputs.inputs }}
+          path: out
+          retention-days: 90
