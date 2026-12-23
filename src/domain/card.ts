@@ -11,7 +11,7 @@ export interface CardInfo {
   readonly loyalty?: number;
 }
 
-/** Una carta scelta ma non ancora messa in una zona. Oggi viene dalla ricerca, in futuro anche da una foto. */
+/** Una carta scelta ma non ancora messa in una zona: viene dalla ricerca per nome o da una foto. */
 export interface CardCandidate {
   /** Il testo letto dalla foto. */
   readonly rawText?: string;
