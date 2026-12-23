@@ -413,14 +413,14 @@ La cartella `public` di Vite è la build di phase.rs, quindi manifest, icone e s
 
 | Cosa | Dove | Come |
 |---|---|---|
-| Pagine (`/`, `/phase/index.html`) | Rete, poi cache | Sempre l'ultima versione quando c'è rete. Senza rete, l'ultima scaricata; un indirizzo mai visto, come `/game/...` di una partita ricaricata, è la nostra app, come sul server |
+| Pagine (`/`, `/phase/index.html`) | Rete, poi cache | Sempre l'ultima versione quando c'è rete. Senza rete, o se al posto del server risponde un errore (5xx), l'ultima scaricata; un indirizzo mai visto, come `/game/...` di una partita ricaricata, è la nostra app, come sul server |
 | File dell'app (JS, CSS, icone) | Cache `app-<impronta>` | Scaricati all'installazione del service worker, tranne quelli sopra 1 MB, che si tengono quando servono |
 | Build di phase.rs (`/phase/`, `/audio/`, `/cards.json`) | Cache `phase-<build>` | Più di 200 MB: si tengono man mano che servono. Cambiando build si scaricano di nuovo |
 | Immagini delle carte (Scryfall), audio a pezzi | Nessuna | Ci pensa la cache del browser |
 
 All'attivazione il service worker cancella le cache delle altre build. phase.rs ha un suo service worker, che la nostra build toglie (sezione 6.1): due service worker sullo stesso sito si contenderebbero le pagine.
 
-Il service worker si registra solo nella build: `npm run dev` non lo usa, e i test del browser girano lì. `tests/pwa/pwa.test.ts` prova la build vera con `vite preview`: Chrome la considera installabile (`Page.getInstallabilityErrors`, in un profilo normale: in incognito non installa niente) e, dopo una partita, ne avvia un'altra a server spento. Dentro Vitest `NODE_ENV` vale `test`, e la build non sarebbe di produzione: il test lo imposta a `production` per la durata della build.
+Il service worker si registra solo nella build: `npm run dev` non lo usa, e i test del browser girano lì. `tests/pwa/pwa.test.ts` prova la build vera con `vite preview`: Chrome la considera installabile (`Page.getInstallabilityErrors`, in un profilo normale: in incognito non installa niente) e, dopo una partita, ne avvia un'altra a server spento. Anche quando al posto del server risponde una pagina d'errore: è ciò che fa l'indirizzo di `npm run phone` a comando fermo, con lo stato 530 di Cloudflare. Dentro Vitest `NODE_ENV` vale `test`, e la build non sarebbe di produzione: il test lo imposta a `production` per la durata della build.
 
 Installare la PWA e usare il service worker richiedono https, o `localhost`. Dal telefono, sulla rete di casa, l'app è in http: si usa, ma non si installa. `npm run phone` costruisce l'app, la serve con `vite preview` e la pubblica con un tunnel temporaneo di Cloudflare (`cloudflared tunnel --url`), che dà un indirizzo https a caso. Mai il server di sviluppo: chiunque avesse l'indirizzo leggerebbe i file del computer. Provato con Chrome nelle dimensioni di un telefono: installabile, service worker attivo, prima partita pronta in 35 secondi, con `card-data.json` compresso da Cloudflare (da 97 a 16 MB). Ogni avvio dà un indirizzo nuovo, quindi per il telefono un'altra app, con un altro board salvato.
 

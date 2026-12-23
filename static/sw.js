@@ -27,19 +27,24 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(request.mode === "navigate" ? page(request, url, cache) : file(event, cache));
 });
 
-/** Le pagine dalla rete, per avere sempre l'ultima versione; senza rete, l'ultima scaricata. */
+/**
+ * Le pagine dalla rete, per avere sempre l'ultima versione. Senza rete, o senza il server, l'ultima scaricata: con
+ * npm run phone fermo, l'indirizzo del tunnel risponde ancora, ma con una pagina d'errore di Cloudflare (530).
+ */
 async function page(request, url, name) {
   const key = url.origin + url.pathname; // una sola copia di /phase/index.html, qualunque partita apra
+  // Un indirizzo mai visto, come quello di una partita ricaricata, è la nostra app: lo ha deciso il server.
+  const saved = async () => (await caches.match(key)) ?? (await caches.match("/"));
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok && !response.redirected) await (await caches.open(name)).put(key, response.clone());
-    return response;
+    response = await fetch(request);
   } catch (error) {
-    // Un indirizzo mai visto, come quello di una partita ricaricata, è la nostra app: lo ha deciso il server.
-    const cached = (await caches.match(key)) ?? (await caches.match("/"));
+    const cached = await saved();
     if (cached) return cached;
     throw error;
   }
+  if (response.ok && !response.redirected) await (await caches.open(name)).put(key, response.clone());
+  return response.status >= 500 ? ((await saved()) ?? response) : response;
 }
 
 /** Gli altri file non cambiano: o hanno l'impronta nel nome, o stanno in una cache che ha il nome della build. */

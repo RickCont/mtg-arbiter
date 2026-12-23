@@ -1,6 +1,7 @@
 // Milestone 4: la build dell'app è una PWA che si installa e che, dopo una partita e una foto, riparte anche senza rete.
 // Prova la build vera, servita da vite preview: npm run dev non registra il service worker.
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
@@ -60,7 +61,7 @@ async function read(page: Page, photo: Buffer): Promise<string[]> {
   return names;
 }
 
-test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita e una foto gioca e legge foto anche senza rete", async () => {
+test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita e una foto gioca e legge foto anche senza rete o senza server", async () => {
   const page = context.pages()[0] ?? (await context.newPage());
   page.setDefaultTimeout(10_000);
   const url = server.resolvedUrls!.local[0]!;
@@ -90,4 +91,16 @@ test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita 
   await expect(page.getByText("Elenco delle carte non disponibile").isVisible()).resolves.toBe(false);
   await play(page);
   expect(await read(page, photo)).toEqual(["Sol Ring"]);
+
+  // Con npm run phone fermo e il telefono in rete, l'indirizzo del tunnel risponde ancora: con una pagina d'errore.
+  const cloudflare = createServer((_, response) => response.writeHead(530, { "content-type": "text/html" }).end("<h1>Error 1033</h1>"));
+  await new Promise<void>((resolve) => cloudflare.listen(Number(new URL(url).port), "127.0.0.1", resolve));
+  try {
+    await page.reload();
+    await ready(page);
+    await play(page);
+  } finally {
+    cloudflare.close();
+    cloudflare.closeAllConnections();
+  }
 });
