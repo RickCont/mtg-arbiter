@@ -19,7 +19,8 @@ export function useBuilder(path = "") {
   afterAll(() => app?.close());
 
   return async function openBuilder(viewport = PHONE, board?: BoardState, prepare?: (page: Page) => Promise<unknown>): Promise<Page> {
-    const context = await app.browser.newContext({ viewport, hasTouch: true, isMobile: true });
+    // La UI di phase.rs parla la lingua del browser: i test ne cercano i pulsanti in inglese, su qualunque computer.
+    const context = await app.browser.newContext({ viewport, hasTouch: true, isMobile: true, locale: "en-US" });
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(String(error)));
