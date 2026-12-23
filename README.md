@@ -8,7 +8,7 @@ Servono Node.js 24 o successivo, Google Chrome (per i test) e la [CLI di GitHub]
 
 ```sh
 npm install
-npm run setup:phase   # scarica la build di phase.rs registrata nel repository
+npm run setup:phase   # scarica la build di phase.rs registrata nel repository: qualche minuto
 npm run dev
 ```
 
@@ -29,7 +29,7 @@ npm run dev
 `npm run update:phase` porta all'ultimo commit; `npm run update:phase -- v0.148.0` a un commit, tag o ramo preciso. Il comando:
 
 1. scarica il nuovo commit in `vendor/phase` e controlla che le patch di `patches/` si applichino;
-2. fa compilare motore, dati carte e UI da GitHub Actions;
+2. fa compilare motore, dati carte e UI da GitHub Actions: circa mezz'ora;
 3. scarica il risultato in `.phase/` ed esegue contract test e smoke test;
 4. se tutto passa, registra la nuova versione in un commit separato.
 

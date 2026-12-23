@@ -83,13 +83,15 @@ Criterio di accettazione: Un file ARCHITECTURE_NOTES.md con lo schema minimo del
 Esito: milestone completata il 23/12/2026, vedi ARCHITECTURE_NOTES.md. Le prove confermano i risultati preliminari qui sopra, tranne uno: per controllare gli altri giocatori non serve nessuna patch.
 
 Milestone 0B: Struttura del Progetto & Aggiornamento di phase.rs
-[ ] Inizializzare il repository git e aggiungere phase.rs come submodule in vendor/phase.
-[ ] Compilare phase.rs con GitHub Actions nel nostro repository: motore WASM, dati carte e UI dallo stesso commit. Rust, pnpm, wasm-bindgen e wasm-opt servono solo lì, non sul computer locale.
-[ ] Creare le cartelle domain, ports, adapters/phase e ui, con la regola ESLint sui confini.
-[ ] Creare npm run update:phase, che in sequenza: scarica il nuovo commit, verifica che le patch si applichino, fa rigenerare WASM, dati carte e UI da GitHub Actions, esegue contract test e smoke test sul risultato. Il nuovo commit del submodule viene registrato solo se tutto passa; altrimenti si resta sulla versione precedente.
-[ ] Registrare in un file la versione di phase.rs in uso e mostrarla nell'app, per capire subito con quale motore è stato provato uno scenario.
+[x] Inizializzare il repository git e aggiungere phase.rs come submodule in vendor/phase.
+[x] Compilare phase.rs con GitHub Actions nel nostro repository: motore WASM, dati carte e UI dallo stesso commit. Rust, pnpm, wasm-bindgen e wasm-opt servono solo lì, non sul computer locale.
+[x] Creare le cartelle domain, ports, adapters/phase e ui, con la regola ESLint sui confini.
+[x] Creare npm run update:phase, che in sequenza: scarica il nuovo commit, verifica che le patch si applichino, fa rigenerare WASM, dati carte e UI da GitHub Actions, esegue contract test e smoke test sul risultato. Il nuovo commit del submodule viene registrato solo se tutto passa; altrimenti si resta sulla versione precedente.
+[x] Registrare in un file la versione di phase.rs in uso e mostrarla nell'app, per capire subito con quale motore è stato provato uno scenario.
 
 Criterio di accettazione: Partendo da un commit upstream precedente, npm run update:phase porta a quello più recente senza modifiche manuali al nostro codice. Una patch resa volutamente incompatibile blocca l'aggiornamento con un errore chiaro, lasciando funzionante la versione precedente.
+
+Esito: milestone completata il 23/12/2026. I comandi sono nel README.md, le scelte di build nella sezione 10 di ARCHITECTURE_NOTES.md. Entrambe le prove del criterio sono riuscite: phase.rs è passato da 022f748 a cc0b2f5 senza adattare il nostro codice, e una patch incompatibile ha bloccato l'aggiornamento lasciando in uso la versione precedente.
 
 Milestone 1: Shell Applicativa & Layout Landscape
 [ ] Creare lo scheletro dell'app (React + TypeScript, coerente con il client di phase.rs).

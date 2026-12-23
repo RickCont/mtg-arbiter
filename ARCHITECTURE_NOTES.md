@@ -323,7 +323,7 @@ I comandi sono descritti nel [README](README.md). Le scelte che contano:
 - **Compila GitHub Actions** (`.github/workflows/phase-build.yml`), con motore, dati carte e UI dallo stesso commit: con uno schema diverso il caricamento dei dati fallisce. phase.rs pubblica il motore di ogni release, ma non il file JavaScript che gli corrisponde in una forma riutilizzabile; gli artifact della sua CI contengono entrambi, ma scadono dopo un giorno.
 - **Gli strumenti seguono phase.rs.** Rust, wasm-bindgen, Binaryen e pnpm sono installati nelle versioni indicate dai suoi file, quindi un aggiornamento non richiede modifiche nostre.
 - **Una build è identificata da due valori**: il commit di phase.rs e l'impronta dei nostri file che ne fanno parte (`scripts/phase/inputs.sh`). `src/adapters/phase/version.json` registra quelli in uso.
-- **Tempi**: @@FULL@@ per un commit nuovo, @@UI@@ se cambiano solo i nostri file, perché motore e dati carte restano in cache.
+- **Tempi**, scaricamento e test compresi: 25-35 minuti per un commit nuovo, circa 5 se cambiano solo i nostri file, perché motore e dati carte restano in cache. Ci finiscono appena compilati, quindi un errore in un passaggio successivo non costringe a ricompilarli.
 - **Gli artifact restano su GitHub 90 giorni.** Dopo, `npm run setup:phase` ricompila lo stesso commit.
 
 Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):

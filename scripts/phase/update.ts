@@ -94,7 +94,7 @@ async function compile(build: BuildId, artifact: string): Promise<string> {
   const url = running ? `runs/${running.databaseId}` : gh("workflow", "run", WORKFLOW, "--ref", branch, "-f", `commit=${build.commit}`);
   const id = /runs\/(\d+)/.exec(url)?.[1];
   if (!id) throw new Error(`Compilazione avviata, ma GitHub non ne ha restituito l'indirizzo: ${url}`);
-  console.log(`Compilazione su GitHub Actions (circa 25 minuti se il commit è nuovo): ${running ? "già in corso" : url}`);
+  console.log(`Compilazione su GitHub Actions (25-30 minuti se il commit è nuovo): ${running ? "già in corso" : url}`);
   await waitFor(id);
   return id;
 }
