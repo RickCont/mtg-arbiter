@@ -113,15 +113,23 @@ async function obtain(build: BuildId): Promise<string> {
   return dir;
 }
 
-/** Registra la versione in un commit che contiene solo l'aggiornamento. */
+/** Registra la versione in un commit che contiene solo l'aggiornamento. Se non riesce, annulla tutto. */
 function record(build: BuildId, dir: string): void {
   const { date } = JSON.parse(readFileSync(path.join(dir, "build.json"), "utf8"));
-  vendor("checkout", "--quiet", "--detach", build.commit);
-  writeFileSync(path.join(ROOT, VERSION_FILE), `${JSON.stringify({ commit: build.commit, date, inputs: build.inputs }, null, 2)}\n`);
-  if (!git("status", "--porcelain", "--", "vendor/phase", VERSION_FILE)) return;
-  const message = build.commit === version.commit ? `build: rebuild phase.rs ${short(build.commit)}` : `build: update phase.rs to ${short(build.commit)}`;
-  git("commit", "--quiet", "-m", message, "--", "vendor/phase", VERSION_FILE);
-  console.log(`Commit creato: ${message}`);
+  const versionFile = path.join(ROOT, VERSION_FILE);
+  const before = readFileSync(versionFile);
+  try {
+    vendor("checkout", "--quiet", "--detach", build.commit);
+    writeFileSync(versionFile, `${JSON.stringify({ commit: build.commit, date, inputs: build.inputs }, null, 2)}\n`);
+    if (!git("status", "--porcelain", "--", "vendor/phase", VERSION_FILE)) return;
+    const message = `build: ${build.commit === version.commit ? "rebuild phase.rs" : "update phase.rs to"} ${short(build.commit)}`;
+    git("commit", "--quiet", "-m", message, "--", "vendor/phase", VERSION_FILE);
+    console.log(`Commit creato: ${message}`);
+  } catch (error) {
+    writeFileSync(versionFile, before);
+    vendor("checkout", "--quiet", "--detach", version.commit);
+    throw error;
+  }
 }
 
 async function main(): Promise<void> {
