@@ -1,16 +1,14 @@
 # Compila phase.rs per l'app: motore WASM, dati carte e UI, tutti dallo stesso commit.
 # Lo avviano npm run update:phase e npm run setup:phase.
 name: Build di phase.rs
-run-name: phase.rs ${{ inputs.commit || 'registrato' }}
+run-name: phase.rs ${{ inputs.commit }}
 
 on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Commit completo di phase.rs (vuoto = quello registrato in vendor/phase)
-        required: false
-  push:
-    paths: [.github/workflows/phase-build.yml]
+        description: Commit completo di phase.rs (40 caratteri)
+        required: true
 
 permissions:
   contents: read
@@ -21,17 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      commit: ${{ steps.ids.outputs.commit }}
       inputs: ${{ steps.ids.outputs.inputs }}
     steps:
       - uses: actions/checkout@v7
+      # Il commit fa parte delle chiavi della cache: un ramo o un tag, che si spostano, darebbero build vecchie.
       - id: ids
         env:
-          REQUESTED: ${{ inputs.commit }}
+          COMMIT: ${{ inputs.commit }}
         run: |
-          commit=${REQUESTED:-$(git rev-parse HEAD:vendor/phase)}
-          echo "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Serve il commit completo di phase.rs, non '$commit'"; exit 1; }
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Serve il commit completo di phase.rs, non '$COMMIT'"; exit 1; }
           echo "inputs=$(sh scripts/phase/inputs.sh)" >> "$GITHUB_OUTPUT"
 
   # Motore e dati carte dipendono solo dal commit di phase.rs: se cambiano solo i nostri file,
@@ -46,12 +42,12 @@ jobs:
         id: cache
         with:
           path: out
-          key: phase-engine-${{ needs.prepare.outputs.commit }}
+          key: phase-engine-${{ inputs.commit }}
       - uses: actions/checkout@v7
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           repository: phase-rs/phase
-          ref: ${{ needs.prepare.outputs.commit }}
+          ref: ${{ inputs.commit }}
           path: phase
       - name: wasm-opt, nella versione scelta da phase.rs
         if: steps.cache.outputs.cache-hit != 'true'
@@ -87,12 +83,12 @@ jobs:
         id: cache
         with:
           path: out
-          key: phase-cards-${{ needs.prepare.outputs.commit }}
+          key: phase-cards-${{ inputs.commit }}
       - uses: actions/checkout@v7
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           repository: phase-rs/phase
-          ref: ${{ needs.prepare.outputs.commit }}
+          ref: ${{ inputs.commit }}
           path: phase
       - name: Regole delle carte e copertura
         if: steps.cache.outputs.cache-hit != 'true'
@@ -129,7 +125,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: phase-rs/phase
-          ref: ${{ needs.prepare.outputs.commit }}
+          ref: ${{ inputs.commit }}
           path: vendor/phase
       - name: Patch
         run: |
@@ -166,7 +162,7 @@ jobs:
       # out/public ha la forma di una cartella pubblica: l'app serve /phase/ e /audio/ così come sono.
       - name: Pacchetto finale
         env:
-          COMMIT: ${{ needs.prepare.outputs.commit }}
+          COMMIT: ${{ inputs.commit }}
           INPUTS: ${{ needs.prepare.outputs.inputs }}
         run: |
           site=out/public/phase
@@ -182,6 +178,6 @@ jobs:
           du -ah out | sort -rh | head -20
       - uses: actions/upload-artifact@v7
         with:
-          name: phase-${{ needs.prepare.outputs.commit }}-${{ needs.prepare.outputs.inputs }}
+          name: phase-${{ inputs.commit }}-${{ needs.prepare.outputs.inputs }}
           path: out
           retention-days: 90

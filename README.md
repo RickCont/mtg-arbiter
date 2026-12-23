@@ -1,0 +1,47 @@
+# MTG Stack Analyzer
+
+Web app per costruire un board di Commander e giocarlo con [phase.rs](https://github.com/phase-rs/phase), controllando tutti i giocatori. Il piano di sviluppo è in [PLAN.md](PLAN.md), l'integrazione con phase.rs in [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md).
+
+## Avvio
+
+Servono Node.js 24 o successivo, Google Chrome (per i test) e la [CLI di GitHub](https://cli.github.com), autenticata con `gh auth login`.
+
+```sh
+npm install
+npm run setup:phase   # scarica la build di phase.rs registrata nel repository
+npm run dev
+```
+
+## Comandi
+
+| Comando | Cosa fa |
+|---|---|
+| `npm run dev` | Avvia l'app in locale |
+| `npm test` | Esegue tutti i test |
+| `npm run test:phase` | Esegue solo quelli con il motore vero: contract test e smoke test |
+| `npm run lint` | Controlla il codice e i confini tra i livelli |
+| `npm run typecheck` | Controlla i tipi |
+| `npm run setup:phase` | Installa la versione di phase.rs registrata nel repository |
+| `npm run update:phase` | Porta phase.rs all'ultimo commit |
+
+## Aggiornare phase.rs
+
+`npm run update:phase` porta all'ultimo commit; `npm run update:phase -- v0.148.0` a un commit, tag o ramo preciso. Il comando:
+
+1. scarica il nuovo commit in `vendor/phase` e controlla che le patch di `patches/` si applichino;
+2. fa compilare motore, dati carte e UI da GitHub Actions;
+3. scarica il risultato in `.phase/` ed esegue contract test e smoke test;
+4. se tutto passa, registra la nuova versione in un commit separato.
+
+Se un passaggio non riesce, resta in uso la versione precedente. Se viene interrotto durante la compilazione, basta rieseguirlo: riprende quella in corso.
+
+La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simulator`, le patch e il workflow. Dopo averli modificati servono un commit, `git push` e `npm run setup:phase`.
+
+## Struttura
+
+- `src/domain`: regole dell'app, TypeScript puro.
+- `src/ports`: interfacce di cui l'app ha bisogno.
+- `src/adapters/phase`: unica cartella che può importare da phase.rs.
+- `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
+- `src/main.tsx`: collega gli adapter alla UI.
+- `vendor/phase`: phase.rs, da non modificare a mano.
