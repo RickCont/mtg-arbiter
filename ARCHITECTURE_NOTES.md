@@ -297,7 +297,7 @@ L'unica candidata era l'hot-seat. Una patch su 7 file funzionava, ma andava in c
 
 Per il montaggio è stata scartata l'importazione dei componenti React nella nostra app. Avrebbe richiesto di replicare la configurazione di build di phase.rs (decine di costanti globali, Tailwind, font, stili globali) e di allineare le nostre dipendenze alle sue a ogni aggiornamento.
 
-Da ricontrollare a ogni aggiornamento:
+A ogni aggiornamento li controllano la compilazione e i test di `npm run update:phase`:
 
 | Punto di contatto | Dove | Come ci si accorge di un cambiamento |
 |---|---|---|
@@ -314,7 +314,7 @@ Da ricontrollare a ogni aggiornamento:
 | `config.js` | `client/index.html:50` | smoke test |
 | Preferenze | `client/src/stores/preferencesStore.ts:994` | smoke test |
 | Attributi `data-player-hud*` | `client/src/components/board/PlayerArea.tsx:773`, `client/src/components/hud/PlayerHud.tsx:271` | smoke test |
-| `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | generazione dell'indice |
+| `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | contract test |
 
 ## 10. Build e aggiornamento
 
