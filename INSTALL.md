@@ -72,7 +72,8 @@ Installare l'app e farla funzionare senza rete richiede https, che la rete di ca
    - **iPhone, Safari:** pulsante Condividi, poi **Aggiungi alla schermata Home**.
 4. Aprirla dalla schermata Home: parte a tutto schermo, e su Android già in orizzontale. Su iPhone l'orientamento non si blocca: in verticale compare l'avviso "Ruota il telefono in orizzontale".
 5. Ripetere la prova a mano della sezione 3.
-6. Dopo una partita l'app funziona anche senza rete: provare in modalità aereo, o con il comando fermo.
+6. Provare **Da una foto**, sotto la ricerca: fotografare alcune carte in inglese, da vicino e con buona luce. La prima foto scarica il lettore, circa 22 MB. Le carte trovate compaiono in un elenco: quelle sicure sono già scelte, quelle con il punto interrogativo vanno controllate.
+7. Dopo una partita e una foto l'app funziona anche senza rete: provare in modalità aereo, o con il comando fermo.
 
 Ogni avvio di `npm run phone` dà un indirizzo nuovo, e per il telefono è un'altra app, con un board vuoto: quella vecchia si può togliere dalla schermata Home. Finché il comando è attivo, chiunque abbia l'indirizzo può aprire l'app (solo l'app: non il resto del computer). Si ferma con Ctrl+C.
 
@@ -94,7 +95,8 @@ Il punto delicato è la memoria: sul computer una partita arriva a circa 1,3 GB,
 - secondi tra **Avvia simulazione** e il tavolo pronto, la prima volta e le successive;
 - se la pagina si ricarica da sola o si chiude: vuol dire che la memoria non basta;
 - pulsanti tagliati, coperti o difficili da toccare;
-- se l'installazione riesce e se l'app installata parte in orizzontale.
+- se l'installazione riesce e se l'app installata parte in orizzontale;
+- per le foto: secondi tra lo scatto e l'elenco delle carte, quante carte erano nella foto, quante sono state trovate e quante sbagliate. Se la lettura si blocca o la pagina si ricarica, conviene riprovare con meno carte nella foto e annotarlo.
 
 ## 5. Se qualcosa non va
 

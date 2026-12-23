@@ -1,6 +1,6 @@
 # Note di architettura: integrazione con phase.rs
 
-Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 3.
+Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 5.
 
 I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (23/12/2026); i numeri di riga valgono solo per quel commit. "Hot-seat" indica una partita in cui una sola persona gioca tutti i posti dallo stesso schermo. I posti sono P1-P6 nell'app e 0-5 nel motore.
 
@@ -325,7 +325,7 @@ Regole (`src/adapters/phase/cardIndex.ts`):
 
 Restano 29.302 carte, di cui 28.540 legali in Commander: 2,7 MB, 1,1 MB compressi. `supported` significa che il motore riconosce tutto il testo della carta, non che ogni interazione sia stata provata.
 
-L'ordine è per numero di ristampe (`printings`), dalla carta più diffusa: nei dati di phase.rs è il miglior indizio di quanto una carta sia giocata, e la ricerca (`src/domain/cardSearch.ts`) lo usa insieme alla somiglianza del nome. Il motore offre anche `search_cards_js`, ma impiega 50-80 ms a ricerca, richiede tutti i dati carte in memoria e non distingue le carte non supportate.
+L'ordine è per numero di ristampe (`printings`), dalla carta più diffusa: nei dati di phase.rs è il miglior indizio di quanto una carta sia giocata, e la ricerca (`src/domain/cardSearch.ts`) lo usa insieme alla somiglianza del nome. Lo usa anche il riconoscimento dei nomi letti in una foto (sezione 12). Il motore offre anche `search_cards_js`, ma impiega 50-80 ms a ricerca, richiede tutti i dati carte in memoria e non distingue le carte non supportate.
 
 I token non sono in `card-data.json`. Il motore ne ha un catalogo, che si legge con `list_token_presets_js` (`crates/engine-wasm/src/lib.rs:5582`), e li crea con il comando di debug `CreateToken` (`crates/engine/src/types/actions.rs:1494`). Nessuno dei due è stato ancora provato.
 
@@ -428,7 +428,60 @@ Nella UI di phase.rs, a 844x390, 915x412 e 750x340 e con 4 e 5 giocatori, i puls
 
 In verticale il Builder è largo circa 550 px: su un telefono il browser allarga la pagina oltre lo schermo, e un elemento fisso in basso finisce fuori vista. L'avviso "Ruota il telefono in orizzontale" sta quindi in alto a sinistra. iOS ignora l'orientamento del manifest, Android lo rispetta solo nell'app installata.
 
-## 12. Effetti sulle milestone successive
+## 12. Carte da una foto
+
+La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante "Da una foto", sotto la ricerca, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno in attesa, come quelle cercate per nome: l'unica cosa che la foto cambia nel Builder è il pool, come voleva il piano. La foto non lascia il telefono.
+
+| Parte | Dove | Cosa fa |
+|---|---|---|
+| Porta `PhotoReader` | `src/ports/PhotoReader.ts` | Dalla foto alle righe di testo, ognuna con la fiducia di chi l'ha letta e il riquadro in cui sta. Si può interrompere e dice a che punto è |
+| Adapter PaddleOCR | `src/adapters/ocr` | Un worker per ogni foto, chiuso alla fine per liberare la memoria. [paddleocr](https://www.npmjs.com/package/paddleocr) (MIT) prepara le immagini e interpreta i risultati, [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) (MIT) esegue i modelli in WebAssembly |
+| Modelli | `src/adapters/ocr/models` | PP-OCRv6 tiny per trovare le righe (1,8 MB) e leggerle (4,5 MB), PP-LCNet per le righe capovolte (1 MB): Apache 2.0, provenienza nel README della cartella |
+| Riconoscimento dei nomi | `src/domain/cardRecognition.ts` | Dalle righe alle carte (`CardCandidate[]`), con `CardCatalog.recognize` |
+| UI | `src/ui/PhotoScan.tsx` | Lettura con avanzamento e Annulla, poi l'elenco da controllare |
+
+Alla prima foto si scaricano modelli e motore WebAssembly (14,8 MB): circa 22 MB, che il service worker conserva come gli altri file dell'app. `tests/pwa/pwa.test.ts` legge una foto anche a server spento. onnxruntime gira su un solo thread: per usarne di più servirebbe l'isolamento cross-origin (intestazioni COOP e COEP), da provare con tutto ciò che la pagina carica da altri siti, come le immagini delle carte da Scryfall.
+
+### 12.1 Leggere
+
+Il lettore vede la foto fino a 4096 pixel sul lato lungo: le foto dei telefoni, di solito 4032x3024, restano intere. Le righe si cercano in una copia ridotta a 3200 pixel, poi si leggono sulla foto intera. Ridurre la foto prima costa caro: in una foto di un tavolo ripreso da seduti (4000x2662) i nomi sono alti una ventina di pixel, e le righe trovate passano da 50 a foto intera a 10 a 2048 pixel e a una sola a 1600. Cercandole a 2560 pixel se ne trovano 16 in 1,1 secondi, a 3200 28 in 1,7, a foto intera 50 in 2,9 (su questo Mac). Il modello small legge un po' meglio del tiny ma è 3-5 volte più lento: su un telefono conta di più il tempo.
+
+Il lettore conosce anche il cinese: gli si chiede di usare solo i caratteri delle carte in inglese, altrimenti nelle macchie vede ideogrammi. Le righe capovolte, come quelle delle carte degli avversari, le raddrizza il terzo modello.
+
+### 12.2 Riconoscere i nomi
+
+Una foto contiene molto più dei nomi: tipi, regole, testo di colore, illustratori, numeri. Una riga vale come carta solo se è il nome di una carta e poco altro, come il titolo in cima a ogni carta; ogni riga così è una carta, quindi due copie sono due righe. Il confronto ignora maiuscole, spazi, punteggiatura e accenti ("Sigilof Sleep" è Sigil of Sleep, "Lim-Dul's Vault" è Lim-Dûl's Vault) e accetta lettere sbagliate in proporzione alla lunghezza: nessuna fino a 4 lettere, poi una ogni tre lettere in più, fino a 5. I nomi da confrontare lettera per lettera si scelgono prima tra quelli che hanno con la riga molti gruppi di tre lettere in comune: le righe di una foto si riconoscono in meno di 25 ms, più circa 60 la prima volta, per preparare l'indice (su questo Mac).
+
+Regole nate dalle foto di prova, ognuna contro un errore visto:
+
+- accanto al nome si accettano una lettera prima (il bordo, un simbolo) e una dopo, o fino a tre se sono il costo di mana; più lettere fanno una frase delle regole che comincia con il nome: "Juggernaut attacks each combat";
+- una riga con più parole del nome, più una, è una frase che lo contiene o gli somiglia: "counter on it" non è Counterpoint;
+- un nome coperto, come in un ventaglio di carte in mano, vale se se ne vede almeno metà, e almeno la prima parola e due lettere della seguente: "Divine Ve" è Divine Verdict, "Creature" non è Creature Guy;
+- nei nomi fino a 7 lettere basta una lettera in meno per fare un'altra parola: "the en" non è The End;
+- la riga del tipo delle creature fino al 1997, "Summon Wall", non è Summon: Ixion; "Swamp" accanto a "Basic Land —" è il tipo della terra, non il nome.
+
+La fiducia di ogni carta è quella di chi ha letto la riga, ridotta da errori, lettere in più e parti coperte. Si moltiplica per 0,4 se il nome è anche una parola delle regole (Vigilance, Flash), e per 0,6 se la riga comincia in minuscolo: è un pezzo di frase ("topple t"). Da 0,75 in su la carta è già scelta (`SURE`); sotto ha un punto interrogativo, e la sceglie chi guarda la foto.
+
+### 12.3 Prove
+
+I test usano una foto disegnata dal test stesso (`tests/phase/table.ts`): un tavolo grande come una foto del telefono, con carte dritte, storte e una capovolta, tipi e regole al loro posto. Il lettore vero vi trova tutte le carte e, tra le incerte, solo Vigilance, scritta nelle regole di Serra Angel. Lettura in 2,9 secondi su questo Mac.
+
+Le foto vere, cercate online, sono servite a regolare il riconoscimento e non sono nel repository: 27 foto di partite da Wikimedia Commons e da Flickr (attraverso Openverse), con licenze diverse. Le più usate sono [Magic The Gathering players](https://commons.wikimedia.org/wiki/File:Magic_The_Gathering_players.JPG) (U.S. Air Force, pubblico dominio) e [Magic the Gathering Commander battlefield example](https://commons.wikimedia.org/wiki/File:Magic_the_Gathering_Commander_battlefield_example.jpg) (Pitbark, CC BY 4.0). Sulle righe lette in quelle foto, cercate a piena risoluzione, le regole sopra danno:
+
+- 32 carte sopra la soglia, tutte giuste: titoli letti bene o quasi ("luggernaut", "Eotic Orchard", "Baprazzan Raider");
+- 10 sotto, di cui 3 giuste (un nome coperto, uno letto a metà, uno con due errori) e 7 sbagliate: parole delle regole e pezzi di frasi;
+- molte carte non trovate: quasi tutte le foto di Flickr sono larghe 1024 pixel, e i nomi vi sono alti pochi pixel. Nella foto del Commander battlefield, 2254x2639, si trovano due delle otto terre messe a ventaglio, Ardbert e, incerta, Y'shtola; non i token, che nel catalogo non ci sono.
+
+Nell'app, su questo Mac, una foto si legge in 2-5 secondi; su un telefono non è stato ancora misurato.
+
+### 12.4 Limiti
+
+- Si riconoscono solo i nomi inglesi: il catalogo di phase.rs non ha quelli stampati in altre lingue. Le carte in italiano non si trovano.
+- I token non sono nel catalogo (sezione 7): le loro righe non diventano carte.
+- Servono nomi leggibili: carte vicine, luce senza riflessi. Le carte lontane, dall'altra parte del tavolo, di solito non si leggono.
+- Tempi e memoria su un telefono sono da misurare: una foto da 4032x3024 occupa circa 50 MB, la copia in cui si cercano le righe almeno altri 90.
+
+## 13. Effetti sulle milestone successive
 
 **Milestone 1 e 2** (già recepite nel piano)
 
@@ -445,3 +498,9 @@ In verticale il Builder è largo circa 550 px: su un telefono il browser allarga
 - Provare presto la memoria su un telefono reale. Se non basta, dare all'iframe solo le regole delle carte in gioco: il picco scende di circa 0,4 GB (sezione 6.7). Il workflow potrebbe dividere `card-data.json` in parti, così l'app scarica solo quelle che servono. Va deciso come consegnarle, perché la UI legge sempre `/phase/card-data.json`.
 - Librerie più corte (20 carte invece di 99) dimezzerebbero il tempo di ogni lettura dello stato, da 14 a 6 ms su questo Mac. Il formato pretende però mazzi da 100, quindi le carte in più andrebbero tolte dopo l'avvio.
 - Installare la PWA richiede https: `npm run dev` aperto dal telefono sulla rete di casa non basta, per questo c'è `npm run phone` (sezione 11).
+
+**Milestone 5** (fatta in anticipo, da provare su un telefono vero)
+
+- Misurare tempi e memoria della lettura sul telefono. Se è troppo lenta, cercare le righe a 2560 pixel invece di 3200 (sezione 12.1); se legge male, provare il modello small.
+- Per le carte in italiano servirebbero i nomi stampati nelle altre lingue, che i dati di phase.rs non hanno: andrebbero presi da Scryfall, che li ha per ogni stampa.
+- Per i token servirebbe il catalogo del motore (sezione 7).

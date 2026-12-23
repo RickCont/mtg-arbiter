@@ -24,7 +24,7 @@ I passi completi per un nuovo computer, la prova da un telefono e i problemi pi√
 | `npm run phone` | Porta la build dell'app sul telefono, in https, per installarla: istruzioni in [INSTALL.md](INSTALL.md) |
 | `npm test` | Esegue tutti i test: un paio di minuti |
 | `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una ventina di secondi |
-| `npm run test:phase` | Esegue solo quelli sulla build di phase.rs: costruzione delle partite, contract test, smoke test ed elenco delle carte |
+| `npm run test:phase` | Esegue solo quelli con gli adapter veri: costruzione delle partite, contract test, smoke test, elenco delle carte e lettura delle foto |
 | `npm run lint` | Controlla il codice e i confini tra i livelli |
 | `npm run typecheck` | Controlla i tipi |
 | `npm run setup:phase` | Installa la versione di phase.rs registrata nel repository |
@@ -49,6 +49,7 @@ La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simula
 - `src/ports`: interfacce di cui l'app ha bisogno.
 - `src/adapters/phase`: unica cartella che pu√≤ importare da phase.rs.
 - `src/adapters/storage`: salva il board nel browser.
+- `src/adapters/ocr`: legge il testo delle foto con PaddleOCR, nel browser. I modelli sono in `models`; `scripts/ocr/models.ts` li riscarica.
 - `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
 - `src/main.tsx`: collega gli adapter alla UI.
 - `scripts/phase`: aggiornamento di phase.rs ed elenco delle carte.
