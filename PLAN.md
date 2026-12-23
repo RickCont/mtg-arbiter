@@ -94,9 +94,9 @@ Criterio di accettazione: Partendo da un commit upstream precedente, npm run upd
 Esito: milestone completata il 23/12/2026. I comandi sono nel README.md, le scelte di build nella sezione 10 di ARCHITECTURE_NOTES.md. Entrambe le prove del criterio sono riuscite: phase.rs è passato da 022f748 a cc0b2f5 senza adattare il nostro codice, e una patch incompatibile ha bloccato l'aggiornamento lasciando in uso la versione precedente.
 
 Milestone 1: Shell Applicativa & Layout Landscape
-[ ] Creare lo scheletro dell'app (React + TypeScript, coerente con il client di phase.rs).
-[ ] Implementare un router/switcher di stato a due modalità: BUILDER <-> SIMULATOR (con tasto rapido "Torna al Builder / Modifica Stato").
-[ ] Impostare il layout base della BUILDER view ottimizzato per landscape mobile (testato su PC in viewport 844x390px):
+[x] Creare lo scheletro dell'app (React + TypeScript, coerente con il client di phase.rs).
+[x] Implementare un router/switcher di stato a due modalità: BUILDER <-> SIMULATOR (con tasto rapido "Torna al Builder / Modifica Stato").
+[x] Impostare il layout base della BUILDER view ottimizzato per landscape mobile (testato su PC in viewport 844x390px):
 Barra superiore compatta (max 48px): Selettore Giocatore Attivo (da P1 a P6), Selettore Fase/Step (es. Main 1, Declare Attackers, End Step), numero di giocatori, bottone primario "Avvia Simulazione".
 Declare Blockers non è selezionabile nella prima versione, perché richiede attacchi già dichiarati: si parte da Declare Attackers e si attacca nella simulazione.
 Area centrale divisa in 2 pannelli:
@@ -105,9 +105,11 @@ Destra (75%): Board dei giocatori, composto da:
 - Una striscia di tab, una per giocatore, sempre visibile, con nome, punti vita e numero di permanenti. Un tap seleziona il giocatore.
 - Le zone del giocatore selezionato a tutta larghezza: Battlefield, Hand, Graveyard, Exile, Command Zone.
 Mostrare 4-5 board completi insieme a 844x390px renderebbe i target più piccoli di 40px: per questo si modifica un giocatore alla volta.
-[ ] Pannello compatto per giocatore: punti vita (default 40), danni ricevuti da ciascun comandante, tassa del comandante.
+[x] Pannello compatto per giocatore: punti vita (default 40), danni ricevuti da ciascun comandante, tassa del comandante.
 
 Criterio di accettazione: Interfaccia navigabile su PC a 844x390px con 4, 5 e 6 giocatori, senza tagli, sovrapposizioni o scrollbar orizzontali. Ogni giocatore è raggiungibile con un solo tap.
+
+Esito: milestone completata il 23/12/2026. Il criterio è verificato nel browser da tests/ui/builder.test.ts, con 2-6 giocatori a 844x390, 915x412 e 750x340, anche con valori alti e nomi lunghi. Il board si salva già da solo nel browser. La ricerca delle carte e la simulazione hanno per ora solo il loro spazio.
 
 Milestone 2: Indice Carte Locale & Inserimento Rapido
 [ ] Generare/importare un indice leggero in locale (solo name, id, types, mana_cost) delle carte supportate da phase.rs, esposto tramite la porta CardCatalog. L'indice è sempre generato dai dati di phase.rs, mai mantenuto a mano, così si aggiorna con npm run update:phase.

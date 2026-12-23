@@ -12,12 +12,15 @@ npm run setup:phase   # scarica la build di phase.rs registrata nel repository: 
 npm run dev
 ```
 
+L'interfaccia è pensata per un telefono in orizzontale: nel browser del computer conviene provarla in modalità responsive, a 844x390.
+
 ## Comandi
 
 | Comando | Cosa fa |
 |---|---|
 | `npm run dev` | Avvia l'app in locale |
-| `npm test` | Esegue tutti i test |
+| `npm test` | Esegue tutti i test: circa un minuto |
+| `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una decina di secondi |
 | `npm run test:phase` | Esegue solo quelli con il motore vero: contract test e smoke test |
 | `npm run lint` | Controlla il codice e i confini tra i livelli |
 | `npm run typecheck` | Controlla i tipi |
@@ -42,6 +45,7 @@ La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simula
 - `src/domain`: regole dell'app, TypeScript puro.
 - `src/ports`: interfacce di cui l'app ha bisogno.
 - `src/adapters/phase`: unica cartella che può importare da phase.rs.
+- `src/adapters/storage`: salva il board nel browser.
 - `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
 - `src/main.tsx`: collega gli adapter alla UI.
 - `vendor/phase`: phase.rs, da non modificare a mano.
