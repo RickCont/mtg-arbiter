@@ -107,8 +107,16 @@ test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti pass
   };
   const pass = async () => {
     const before = await pending();
-    await tap(page, phase.locator("[data-action-button-panel]").getByRole("button", { name: /^(Pass Priority|Resolve|Pass)$/ }));
-    await expect.poll(pending, { timeout: 10_000 }).not.toEqual(before);
+    // Lo stato salvato precede di poco la UI, che fino ad allora ignora il tocco senza cambiare nulla: si ritocca.
+    for (let attempt = 0; ; attempt++) {
+      await tap(page, phase.locator("[data-action-button-panel]").getByRole("button", { name: /^(Pass Priority|Resolve|Pass)$/ }));
+      try {
+        await expect.poll(pending, { timeout: attempt < 2 ? 3_000 : 10_000 }).not.toEqual(before);
+        return;
+      } catch (error) {
+        if (attempt >= 2) throw error;
+      }
+    }
   };
   const cast = async (card: number, target: number) => {
     await tap(page, phase.locator("[data-hand-card]"));
