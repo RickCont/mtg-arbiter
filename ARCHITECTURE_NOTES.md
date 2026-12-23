@@ -245,22 +245,25 @@ La memoria è il rischio principale per i telefoni. Il risparmio più grande a p
 
 ## 7. CardCatalog: carte supportate
 
-`scripts/gen-card-data.sh` produce i due file da cui generare l'indice locale:
+`scripts/phase/card-index.ts` genera `public/cards.json` nella build in uso, partendo da due file prodotti da `scripts/gen-card-data.sh`:
 
 - `coverage-data.json`, nella radice della build: `cards[].card_name` e `cards[].supported`;
-- `card-data.json`, in `public/phase/`: nome, costo, tipi, identità di colore, `scryfall_oracle_id`, legalità.
+- `card-data.json`, in `public/phase/`: nome, costo, tipi, fedeltà, `scryfall_oracle_id`, `printings`.
 
-Regole per costruirlo, verificate sui dati del 23/12/2026:
+Lo fa all'avvio di Vite o dei test, se l'indice manca o se è cambiato il codice che lo genera: circa un secondo, in un processo a parte perché leggere i dati occupa quasi 1 GB di memoria. Dopo un aggiornamento di phase.rs non serve quindi nessun passaggio in più, e `tests/phase/catalog.test.ts` controlla l'indice nuovo prima che la versione venga adottata.
+
+Regole (`src/adapters/phase/cardIndex.ts`):
 
 - unire i due file sul nome in minuscolo;
-- scartare le 55 chiavi di `card-data.json` che terminano con un id tra parentesi quadre: sono facce di altre carte con lo stesso nome;
-- scartare le facce secondarie (`layout` presente e `face_index` maggiore di 0).
+- scartare le chiavi di `card-data.json` che terminano con un id tra parentesi quadre: sono facce di altre carte con lo stesso nome;
+- scartare le facce secondarie (`face_index` maggiore di 0);
+- scartare Plane, Phenomenon, Scheme e Conspiracy, che in una partita Commander non esistono, e le voci senza tipi: gradi, avatar e fogli di adesivi.
 
-Restano 29.485 carte supportate, di cui 28.517 legali in Commander. Un indice con nome, id, tipi e costo pesa circa 2,6 MB, 1 MB compresso.
+Restano 29.302 carte, di cui 28.540 legali in Commander: 2,7 MB, 1,1 MB compressi. `supported` significa che il motore riconosce tutto il testo della carta, non che ogni interazione sia stata provata.
 
-Il motore offre anche `search_cards_js`, ma impiega 50-80 ms a ricerca, richiede tutti i dati carte in memoria e non distingue le carte non supportate. Per l'autocomplete conviene l'indice.
+L'ordine è per numero di ristampe (`printings`), dalla carta più diffusa: nei dati di phase.rs è il miglior indizio di quanto una carta sia giocata, e la ricerca (`src/domain/cardSearch.ts`) lo usa insieme alla somiglianza del nome. Il motore offre anche `search_cards_js`, ma impiega 50-80 ms a ricerca, richiede tutti i dati carte in memoria e non distingue le carte non supportate.
 
-`supported` significa che il motore riconosce tutto il testo della carta, non che ogni interazione sia stata provata.
+I token non sono in `card-data.json`. Il motore ne ha un catalogo, che si legge con `list_token_presets_js` (`crates/engine-wasm/src/lib.rs:5582`), e li crea con il comando di debug `CreateToken` (`crates/engine/src/types/actions.rs:1494`). Nessuno dei due è stato ancora provato.
 
 ## 8. Schema minimo di GameState
 
@@ -314,7 +317,7 @@ A ogni aggiornamento li controllano la compilazione e i test di `npm run update:
 | `config.js` | `client/index.html:50` | smoke test |
 | Preferenze | `client/src/stores/preferencesStore.ts:994` | smoke test |
 | Attributi `data-player-hud*` | `client/src/components/board/PlayerArea.tsx:773`, `client/src/components/hud/PlayerHud.tsx:271` | smoke test |
-| `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | contract test |
+| `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | contract test, `tests/phase/catalog.test.ts` |
 
 ## 10. Build e aggiornamento
 
@@ -331,7 +334,8 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 | Percorso | Contenuto |
 |---|---|
 | `public/phase/`, `public/audio/` | Ciò che si serve al browser (sezione 6.1). `public` è la cartella pubblica di Vite, quindi non serve un server nostro |
-| `coverage-data.json` | Carte supportate, per l'indice della Milestone 2 |
+| `public/cards.json` | Indice delle carte per la ricerca, generato sul computer (sezione 7) |
+| `coverage-data.json` | Carte supportate, da cui nasce l'indice |
 | `build.json` | Commit, data e impronta |
 
 ## 11. Effetti sulle milestone successive
@@ -343,6 +347,9 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 
 **Milestone 3**
 
+- Del `BoardState` non fanno parte del board da simulare `pool` (carte ancora senza una zona) e `benched` (giocatori usciti abbassandone il numero).
+- L'ordine di inserimento delle carte è quello dei loro `id`, crescenti su tutto il board.
+- `counters` di un planeswalker è la fedeltà attuale, non la differenza da quella stampata (`info.loyalty`).
 - Le librerie fittizie non richiedono lavoro: sono i mazzi usati per l'avvio.
 - Decidere tra Full Control, in cui ogni posto passa a mano, e Standard, più rapido ma con passaggi automatici.
 

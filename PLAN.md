@@ -112,19 +112,21 @@ Criterio di accettazione: Interfaccia navigabile su PC a 844x390px con 4, 5 e 6 
 Esito: milestone completata il 23/12/2026. Il criterio è verificato nel browser da tests/ui/builder.test.ts, con 2-6 giocatori a 844x390, 915x412 e 750x340, anche con valori alti e nomi lunghi. Il board si salva già da solo nel browser. La ricerca delle carte e la simulazione hanno per ora solo il loro spazio.
 
 Milestone 2: Indice Carte Locale & Inserimento Rapido
-[ ] Generare/importare un indice leggero in locale (solo name, id, types, mana_cost) delle carte supportate da phase.rs, esposto tramite la porta CardCatalog. L'indice è sempre generato dai dati di phase.rs, mai mantenuto a mano, così si aggiorna con npm run update:phase.
-[ ] Implementare un campo di ricerca con fuzzy search / autocomplete istantaneo (zero chiamate di rete durante la digitazione).
-[ ] Implementare il flusso rapido:
+[x] Generare/importare un indice leggero in locale (solo name, id, types, mana_cost) delle carte supportate da phase.rs, esposto tramite la porta CardCatalog. L'indice è sempre generato dai dati di phase.rs, mai mantenuto a mano, così si aggiorna con npm run update:phase.
+[x] Implementare un campo di ricerca con fuzzy search / autocomplete istantaneo (zero chiamate di rete durante la digitazione).
+[x] Implementare il flusso rapido:
 Digita 3-4 lettere -> seleziona carta (o premi Invio).
 La carta entra nel Card Pool (oppure assegnazione diretta 1-tap alla zona attiva).
 Tap su una carta nel Pool -> tap sulla zona di destinazione (Battlefield, Hand, Graveyard, Exile, Command Zone del giocatore selezionato). Lo Stack non è una destinazione nella prima versione: la magia si mette in mano e si lancia nella simulazione. Per assegnare a un altro giocatore: tap sulla sua tab, poi sulla zona.
-[ ] Permettere di segnare una carta come comandante (anche due, per Partner e simili), in qualunque zona si trovi.
-[ ] Aggiungere controlli rapidi per le carte sul Battlefield (tap sulla carta per aprire un popover compatto):
+[x] Permettere di segnare una carta come comandante (anche due, per Partner e simili), in qualunque zona si trovi.
+[x] Aggiungere controlli rapidi per le carte sul Battlefield (tap sulla carta per aprire un popover compatto):
 Toggle Tapped / Untapped
 Toggle Summoning Sickness (default: false per velocizzare il setup)
 Contatore rapido segnalini +1/+1 o fedeltà.
 
 Criterio di accettazione: L'utente riesce a ricreare un board Commander con 4 giocatori e 12 carte totali in meno di 45 secondi, usando solo la tastiera per la ricerca e mouse/tap per il resto.
+
+Esito: milestone completata il 23/12/2026. L'indice contiene 29.302 carte e si rigenera da solo a ogni nuova versione di phase.rs (sezione 7 di ARCHITECTURE_NOTES.md). Lo scenario del criterio è in tests/ui/cards.test.ts: 59 tasti e 10 tocchi. Eseguito da uno script a ritmo umano (0,28 secondi per tasto, 2,1 per tocco) ha richiesto 38 secondi, senza pause per pensare: resta da confermare con una persona e un cronometro. Non ci sono ancora i token, che il motore tiene in un catalogo a parte, né la ricerca per nome della seconda faccia di una carta.
 
 Milestone 3: State Bridge & Handoff a phase.rs
 [ ] Implementare l'adapter PhaseScenarioLoader (porta ScenarioLoader), in due parti:

@@ -20,8 +20,8 @@ L'interfaccia è pensata per un telefono in orizzontale: nel browser del compute
 |---|---|
 | `npm run dev` | Avvia l'app in locale |
 | `npm test` | Esegue tutti i test: circa un minuto |
-| `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una decina di secondi |
-| `npm run test:phase` | Esegue solo quelli con il motore vero: contract test e smoke test |
+| `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una ventina di secondi |
+| `npm run test:phase` | Esegue solo quelli sulla build di phase.rs: contract test, smoke test ed elenco delle carte |
 | `npm run lint` | Controlla il codice e i confini tra i livelli |
 | `npm run typecheck` | Controlla i tipi |
 | `npm run setup:phase` | Installa la versione di phase.rs registrata nel repository |
@@ -33,7 +33,7 @@ L'interfaccia è pensata per un telefono in orizzontale: nel browser del compute
 
 1. scarica il nuovo commit in `vendor/phase` e controlla che le patch di `patches/` si applichino;
 2. fa compilare motore, dati carte e UI da GitHub Actions: circa mezz'ora;
-3. scarica il risultato in `.phase/` ed esegue contract test e smoke test;
+3. scarica il risultato in `.phase/`, ne ricava l'elenco delle carte per la ricerca ed esegue contract test e smoke test;
 4. se tutto passa, registra la nuova versione in un commit separato.
 
 Se un passaggio non riesce, resta in uso la versione precedente. Per riprovare va indicato lo stesso commit, per esempio `npm run update:phase -- 5015f3e`: riprende la compilazione in corso, o riusa ciò che è già compilato. Senza commit si passa all'ultimo, che nel frattempo può essere cambiato.
@@ -48,4 +48,5 @@ La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simula
 - `src/adapters/storage`: salva il board nel browser.
 - `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
 - `src/main.tsx`: collega gli adapter alla UI.
+- `scripts/phase`: aggiornamento di phase.rs ed elenco delle carte.
 - `vendor/phase`: phase.rs, da non modificare a mano.
