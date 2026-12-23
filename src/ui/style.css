@@ -642,3 +642,47 @@ progress {
   height: 100%;
   border: 0;
 }
+
+/* --- Telefono in verticale --- */
+
+.rotate-notice {
+  display: none;
+}
+
+/*
+ * Solo sui telefoni: un tablet in verticale ha spazio a sufficienza. In verticale il Builder è più largo del
+ * telefono, e il browser allarga la pagina oltre lo schermo: l'avviso sta in alto a sinistra, che resta in vista,
+ * largo quanto il telefono più stretto.
+ */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  .rotate-notice {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+    width: min(340px, calc(100vw - 16px));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 14px;
+    background: #0b1020;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+
+  .rotate-notice .icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--accent);
+  }
+
+  .rotate-notice p {
+    flex: auto;
+  }
+
+  .rotate-notice button {
+    padding: 0 16px;
+  }
+}

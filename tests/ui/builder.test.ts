@@ -54,6 +54,24 @@ describe.concurrent.each(SCREENS)("schermo $width x $height", (viewport) => {
   });
 });
 
+test("In verticale un avviso chiede di ruotare il telefono, senza impedire di usare l'app", async () => {
+  const PORTRAIT = { width: PHONE.height, height: PHONE.width };
+  const page = await openBuilder(PORTRAIT);
+  const notice = page.getByRole("note");
+  expect(await notice.innerText()).toContain("Ruota il telefono in orizzontale");
+  // Sullo schermo, anche se la pagina in verticale è più larga del telefono e il browser la allarga.
+  const box = await notice.evaluate((element) => element.getBoundingClientRect().toJSON());
+  expect(box.left >= 0 && box.top >= 0 && box.right <= PORTRAIT.width && box.bottom <= PORTRAIT.height).toBe(true);
+  await searchField(page).fill("Island"); // l'app resta utilizzabile
+  await page.setViewportSize(PHONE);
+  expect(await notice.isVisible()).toBe(false);
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.setViewportSize(PORTRAIT);
+  await notice.getByRole("button", { name: "Ok" }).tap();
+  expect(await notice.count()).toBe(0);
+  await page.context().close();
+});
+
 test.concurrent.each(SCREENS)("ricerca, carte in attesa e riquadri stanno in $width x $height", async (viewport) => {
   const page = await openBuilder(viewport, crowdedBoard(4));
   for (let i = 0; i < 8; i++) {

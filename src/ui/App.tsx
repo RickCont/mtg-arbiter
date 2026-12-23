@@ -6,6 +6,7 @@ import type { CardCatalog } from "../ports/CardCatalog.ts";
 import type { Scenario, ScenarioLoader } from "../ports/ScenarioLoader.ts";
 import type { SimulatorView } from "../ports/SimulatorView.ts";
 import { Builder } from "./Builder.tsx";
+import { RotateNotice } from "./RotateNotice.tsx";
 import { Simulator } from "./Simulator.tsx";
 import { StartError, Starting } from "./StartPopups.tsx";
 import "./style.css";
@@ -46,6 +47,7 @@ export function App({ engineVersion, boards, catalog: loading, loader, simulator
       {simulation && "starting" in simulation && <Starting onCancel={() => { simulation.starting.abort(); edit(); }} />}
       {simulation && "error" in simulation && <StartError board={board} error={simulation.error} onClose={edit} />}
       {scenario && <Simulator view={simulator} scenario={scenario} onEdit={edit} />}
+      <RotateNotice />
     </main>
   );
 }
