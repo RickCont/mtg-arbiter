@@ -2,19 +2,20 @@
 // per verificare che i finti si comportino allo stesso modo.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { paddlePhotoReader } from "../../src/adapters/ocr/paddlePhotoReader.ts";
 import { loadCardCatalog } from "../../src/adapters/phase/cardCatalog.ts";
 import { phaseScenarioLoader } from "../../src/adapters/phase/phaseScenarioLoader.ts";
 import { phaseSimulatorView } from "../../src/adapters/phase/phaseSimulatorView.ts";
 import { engineVersion } from "../../src/adapters/phase/version.ts";
 import { localBoardRepository } from "../../src/adapters/storage/localBoardRepository.ts";
 import { App } from "../../src/ui/App.tsx";
-import { control, fakeLoader, fakeSimulator } from "./fakeSimulation.ts";
+import { control, fakeLoader, fakeReader, fakeSimulator } from "./fakeSimulation.ts";
 
 const exposed = {
   control,
   ports: {
-    phase: { loader: phaseScenarioLoader, simulator: phaseSimulatorView },
-    finti: { loader: fakeLoader, simulator: fakeSimulator },
+    phase: { loader: phaseScenarioLoader, simulator: phaseSimulatorView, reader: paddlePhotoReader },
+    finti: { loader: fakeLoader, simulator: fakeSimulator, reader: fakeReader },
   },
 };
 declare global {
@@ -26,6 +27,7 @@ Object.assign(window, exposed);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()} loader={fakeLoader} simulator={fakeSimulator} />
+    <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()} reader={fakeReader}
+      loader={fakeLoader} simulator={fakeSimulator} />
   </StrictMode>,
 );

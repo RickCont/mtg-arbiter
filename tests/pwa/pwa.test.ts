@@ -1,4 +1,4 @@
-// Milestone 4: la build dell'app è una PWA che si installa e che, dopo una partita, riparte anche senza rete.
+// Milestone 4: la build dell'app è una PWA che si installa e che, dopo una partita e una foto, riparte anche senza rete.
 // Prova la build vera, servita da vite preview: npm run dev non registra il service worker.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,6 +6,7 @@ import path from "node:path";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
 import { build, preview, type PreviewServer } from "vite";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { tablePhoto } from "../phase/table.ts";
 import { PHONE, press } from "../ui/builderPage.ts";
 
 let folder: string;
@@ -36,7 +37,7 @@ afterAll(async () => {
   if (folder) rmSync(folder, { recursive: true, force: true });
 });
 
-const ready = (page: Page) => page.locator("aside input:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
+const ready = (page: Page) => page.locator("aside input[type=search]:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
 
 /** Dall'avvio della simulazione al primo giocatore che agisce, nella UI di phase.rs. */
 async function play(page: Page): Promise<void> {
@@ -47,7 +48,19 @@ async function play(page: Page): Promise<void> {
   await press(page, "Modifica board");
 }
 
-test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita gioca anche senza rete", async () => {
+/** Le carte trovate in una foto, dopo averla letta con il lettore vero. */
+async function read(page: Page, photo: Buffer): Promise<string[]> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Da una foto" }).tap();
+  await (await chooser).setFiles({ name: "tavolo.jpg", mimeType: "image/jpeg", buffer: photo });
+  const found = page.getByRole("list", { name: "Carte trovate nella foto" });
+  await found.waitFor({ timeout: 60_000 });
+  const names = await found.getByRole("button").locator("span").allTextContents();
+  await press(page, "Chiudi");
+  return names;
+}
+
+test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita e una foto gioca e legge foto anche senza rete", async () => {
   const page = context.pages()[0] ?? (await context.newPage());
   page.setDefaultTimeout(10_000);
   const url = server.resolvedUrls!.local[0]!;
@@ -66,6 +79,8 @@ test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita 
   await ready(page);
   expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${url}sw.js`);
   await play(page); // scarica la build di phase.rs, che il service worker tiene
+  const photo = await tablePhoto(page, [{ name: "Sol Ring", type: "Artifact", rules: ["{T}: Add {C}{C}."], x: 2016, y: 1512, angle: 0 }]);
+  expect(await read(page, photo)).toEqual(["Sol Ring"]); // e il lettore delle foto
 
   // Senza server: è come essere senza rete, per la pagina e per il service worker.
   await server.close();
@@ -74,4 +89,5 @@ test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita 
   await ready(page);
   await expect(page.getByText("Elenco delle carte non disponibile").isVisible()).resolves.toBe(false);
   await play(page);
+  expect(await read(page, photo)).toEqual(["Sol Ring"]);
 });

@@ -1,16 +1,32 @@
 // Costruzione e vista della partita senza il motore, per i test della UI. Devono rispettare gli stessi
 // contratti degli adapter veri: li controlla tests/phase/ports.test.ts.
 import { type BoardState, isCommander, ZONES } from "../../src/domain/board.ts";
+import type { TextLine } from "../../src/domain/cardRecognition.ts";
+import type { PhotoReader } from "../../src/ports/PhotoReader.ts";
 import { type ScenarioLoader, ScenarioError } from "../../src/ports/ScenarioLoader.ts";
 import type { SimulatorView } from "../../src/ports/SimulatorView.ts";
 
 /** Quello che i test possono decidere. */
 export const control: {
-  /** Finché non si risolve, la partita resta in costruzione. */
+  /** Finché non si risolve, la partita resta in costruzione e la foto in lettura. */
   gate: Promise<void>;
-  /** Se c'è, il motore si blocca con questo messaggio. */
+  /** Se c'è, il motore, o il lettore delle foto, si blocca con questo messaggio. */
   failure?: string;
-} = { gate: Promise.resolve() };
+  /** Le righe che il lettore finto trova in qualunque foto. */
+  lines: TextLine[];
+} = { gate: Promise.resolve(), lines: [] };
+
+/** Legge in ogni foto le righe di control.lines. */
+export const fakeReader: PhotoReader = {
+  async read(_photo, { signal, onProgress } = {}) {
+    signal?.throwIfAborted();
+    onProgress?.({ stage: "reading", fraction: 0.5 });
+    await Promise.race([control.gate, new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)))]);
+    signal?.throwIfAborted();
+    if (control.failure) throw new Error(control.failure);
+    return control.lines;
+  },
+};
 
 const games = new Map<string, BoardState>();
 

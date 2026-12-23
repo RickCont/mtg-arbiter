@@ -1,6 +1,7 @@
 // Composition root: l'unico punto in cui gli adapter vengono collegati alla UI.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { paddlePhotoReader } from "./adapters/ocr/paddlePhotoReader.ts";
 import { loadCardCatalog } from "./adapters/phase/cardCatalog.ts";
 import { phaseScenarioLoader } from "./adapters/phase/phaseScenarioLoader.ts";
 import { phaseSimulatorView } from "./adapters/phase/phaseSimulatorView.ts";
@@ -16,6 +17,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()}
-      loader={phaseScenarioLoader} simulator={phaseSimulatorView} />
+      reader={paddlePhotoReader} loader={phaseScenarioLoader} simulator={phaseSimulatorView} />
   </StrictMode>,
 );

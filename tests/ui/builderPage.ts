@@ -30,7 +30,7 @@ export function useBuilder(path = "") {
     }
     await prepare?.(page);
     await page.goto(app.url + path);
-    await page.locator("aside input:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
+    await page.locator("aside input[type=search]:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
     return page;
   };
 }

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addToPool, type BoardState, findCard, moveCard, placeCard, removeFromPool, seatName, type Zone } from "../domain/board.ts";
-import type { CardInfo } from "../domain/card.ts";
+import type { CardCandidate, CardInfo } from "../domain/card.ts";
 import type { EngineVersion } from "../domain/engineVersion.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
+import type { PhotoReader } from "../ports/PhotoReader.ts";
 import { CardPool } from "./CardPool.tsx";
 import { CardPopup } from "./CardPopup.tsx";
 import { CardSearch } from "./CardSearch.tsx";
+import { PhotoScan } from "./PhotoScan.tsx";
 import { ZONE_NAMES } from "./labels.ts";
 import { PlayerPanel } from "./PlayerPanel.tsx";
 import { PlayerTabs } from "./PlayerTabs.tsx";
@@ -19,6 +21,7 @@ interface Props {
   /** Undefined finché non è pronto. */
   catalog: CardCatalog | undefined;
   catalogFailed: boolean;
+  reader: PhotoReader;
   engineVersion: EngineVersion;
   hidden: boolean;
   onChange: (board: BoardState) => void;
@@ -30,7 +33,7 @@ interface Props {
  * La carta in sospeso (spostata, trovata o in attesa) va nella zona che si tocca. Se non ce n'è una,
  * la zona toccata riceve direttamente le carte scelte da lì in poi.
  */
-export function Builder({ board, catalog, catalogFailed, engineVersion, hidden, onChange, onStart }: Props) {
+export function Builder({ board, catalog, catalogFailed, reader, engineVersion, hidden, onChange, onStart }: Props) {
   const [selected, setSelected] = useState(0);
   const [search, setSearch] = useState({ text: "", highlighted: 0 });
   /** Quale carta in attesa va nella prossima zona toccata. Null se l'utente l'ha lasciata, per usare le carte sul board. */
@@ -72,6 +75,13 @@ export function Builder({ board, catalog, catalogFailed, engineVersion, hidden, 
       if (!waitingCard) setHeld(board.pool.length);
     }
     setText("");
+  }
+
+  /** Le carte riconosciute in una foto vanno in attesa, come quelle cercate. */
+  function addFound(cards: CardCandidate[]) {
+    if (cards.length === 0) return;
+    onChange(cards.reduce(addToPool, board));
+    if (!waitingCard) setHeld(board.pool.length);
   }
 
   function hold(index: number) {
@@ -116,6 +126,7 @@ export function Builder({ board, catalog, catalogFailed, engineVersion, hidden, 
       <aside>
         <CardSearch ref={input} disabled={!catalog} text={search.text} results={results} highlighted={search.highlighted}
           onText={setText} onHighlight={(highlighted) => setSearch({ ...search, highlighted })} onPick={pick} />
+        <PhotoScan reader={reader} catalog={catalog} onFound={addFound} />
         {results.length === 0 && (
           <CardPool candidates={board.pool} catalog={catalog} held={waiting} onHold={hold} onRemove={discard} />
         )}

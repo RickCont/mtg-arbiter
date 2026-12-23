@@ -3,6 +3,7 @@ import { newBoard } from "../domain/board.ts";
 import type { EngineVersion } from "../domain/engineVersion.ts";
 import type { BoardRepository } from "../ports/BoardRepository.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
+import type { PhotoReader } from "../ports/PhotoReader.ts";
 import type { Scenario, ScenarioLoader } from "../ports/ScenarioLoader.ts";
 import type { SimulatorView } from "../ports/SimulatorView.ts";
 import { Builder } from "./Builder.tsx";
@@ -16,13 +17,15 @@ interface Props {
   boards: BoardRepository;
   /** Si carica mentre l'app è già utilizzabile. */
   catalog: Promise<CardCatalog>;
+  /** Legge le foto delle carte. */
+  reader: PhotoReader;
   loader: ScenarioLoader;
   simulator: SimulatorView;
 }
 
 type Simulation = { starting: AbortController } | { error: unknown } | { scenario: Scenario };
 
-export function App({ engineVersion, boards, catalog: loading, loader, simulator }: Props) {
+export function App({ engineVersion, boards, catalog: loading, reader, loader, simulator }: Props) {
   const [board, setBoard] = useState(() => boards.load() ?? newBoard());
   const [catalog, setCatalog] = useState<CardCatalog>();
   const [catalogFailed, setCatalogFailed] = useState(false);
@@ -42,7 +45,7 @@ export function App({ engineVersion, boards, catalog: loading, loader, simulator
   const scenario = simulation && "scenario" in simulation ? simulation.scenario : undefined;
   return (
     <main>
-      <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} engineVersion={engineVersion}
+      <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} reader={reader} engineVersion={engineVersion}
         hidden={scenario !== undefined} onChange={setBoard} onStart={start} />
       {simulation && "starting" in simulation && <Starting onCancel={() => { simulation.starting.abort(); edit(); }} />}
       {simulation && "error" in simulation && <StartError board={board} error={simulation.error} onClose={edit} />}
