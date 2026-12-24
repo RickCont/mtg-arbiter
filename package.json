@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "android": "node scripts/android.ts",
     "phone": "node scripts/phone.ts",
     "phone:profile": "node scripts/phone/profile.ts",
     "typecheck": "tsc",

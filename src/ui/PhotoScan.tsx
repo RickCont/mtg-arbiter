@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { CardCandidate } from "../domain/card.ts";
 import { SURE } from "../domain/cardRecognition.ts";
+import type { TextLine } from "../domain/cardRecognition.ts";
+import type { CardCamera } from "../ports/CardCamera.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
 import type { PhotoReader, ReadingProgress } from "../ports/PhotoReader.ts";
 import { Camera } from "./Camera.tsx";
@@ -15,6 +17,8 @@ type Reading =
 
 interface Props {
   reader: PhotoReader;
+  /** La fotocamera dell'app nativa. Se manca, scatta la pagina e legge `reader`. */
+  camera: CardCamera | undefined;
   /** Undefined finché non è pronto: senza, i nomi letti non si riconoscono. */
   catalog: CardCatalog | undefined;
   /** La zona scelta nel Builder, per esempio "Battlefield di P1": le carte vanno lì invece che nel pool. */
@@ -42,7 +46,7 @@ const LOST = lostPhoto();
  * Riconosce le carte in una foto, scattata al momento o presa dalla galleria. Le carte trovate si controllano in un
  * elenco, e quelle scelte finiscono nella zona scelta, o nel pool come quelle cercate per nome. La foto non lascia il telefono.
  */
-export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
+export function PhotoScan({ reader, camera, catalog, destination, onFound }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState<Reading | null>(() =>
     LOST ? { error: "La foto non è arrivata: Android ha chiuso l'app mentre era aperta la galleria, per liberare memoria. Con Scatta, la fotocamera resta dentro l'app." } : null);
@@ -61,12 +65,31 @@ export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
       setReading((now) => (now && "controller" in now && now.controller === controller ? { controller, progress } : now));
     setReading({ controller, progress: { stage: "preparing", fraction: 0 } });
     try {
-      const found = catalog.recognize(await reader.read(photo, { signal: controller.signal, onProgress }));
-      // Le carte sicure sono già scelte; le altre le sceglie chi guarda la foto.
-      if (!controller.signal.aborted) setReading({ found, chosen: found.map(({ confidence }) => confidence >= SURE) });
+      const lines = await reader.read(photo, { signal: controller.signal, onProgress });
+      if (!controller.signal.aborted) show(lines, catalog);
     } catch (error) {
-      if (!controller.signal.aborted) setReading({ error: error instanceof Error ? error.message : String(error) });
+      if (!controller.signal.aborted) fail(error);
     }
+  }
+
+  /** Con la fotocamera nativa l'anteprima e l'attesa sono dell'app: qui arrivano solo le righe. */
+  async function scan(camera: CardCamera, catalog: CardCatalog) {
+    try {
+      const lines = await camera.scan();
+      if (lines) show(lines, catalog);
+    } catch (error) {
+      fail(error);
+    }
+  }
+
+  function show(lines: readonly TextLine[], catalog: CardCatalog) {
+    const found = catalog.recognize(lines);
+    // Le carte sicure sono già scelte; le altre le sceglie chi guarda la foto.
+    setReading({ found, chosen: found.map(({ confidence }) => confidence >= SURE) });
+  }
+
+  function fail(error: unknown) {
+    setReading({ error: error instanceof Error ? error.message : String(error) });
   }
 
   function gallery() {
@@ -87,7 +110,8 @@ export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
 
   return (
     <>
-      <button type="button" className="photo" aria-label="Da una foto" title="Da una foto" disabled={!catalog} onClick={() => setReading({ camera: true })}>
+      <button type="button" className="photo" aria-label="Da una foto" title="Da una foto" disabled={!catalog}
+        onClick={() => (camera && catalog ? void scan(camera, catalog) : setReading({ camera: true }))}>
         <CameraIcon />
       </button>
       <input ref={input} type="file" accept="image/*" aria-label="Foto delle carte" hidden

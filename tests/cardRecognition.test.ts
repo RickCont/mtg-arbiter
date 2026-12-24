@@ -150,6 +150,23 @@ describe("più carte nella stessa foto", () => {
     expect(found).toEqual([{ rawText: "Gargoyle Sentinel", matchedCardId: "Gargoyle Sentinel", confidence: 0.95 }]);
   });
 
+  test("un posto, una carta: due letture diverse della stessa riga non fanno due carte", () => {
+    expect(names(line("Gargoyle Castle", 0.8, 0, 100), line("Gargoyle Sentinel", 0.95, 5, 102))).toEqual(["Gargoyle Sentinel"]);
+  });
+
+  test("un pezzo di una riga letta intera altrove non è una carta", () => {
+    // Un riquadro della foto finisce a metà della riga: "Topple" è la fine di una frase, non un titolo.
+    const whole = line("Tap to topple", 0.9, 100, 100, 260);
+    expect(names(whole, line("Topple", 0.95, 240, 100, 120))).toEqual([]);
+    expect(names(whole, line("Topple", 0.95, 240, 400, 120))).toEqual(["Topple"]);
+  });
+
+  test("due titoli vicini letti anche come una riga sola restano due carte", () => {
+    const both = line("Sol Ring Gargoyle Castle", 0.9, 0, 100, 500);
+    expect(names(both, line("Sol Ring", 0.95, 0, 100, 150), line("Gargoyle Castle", 0.95, 200, 100, 300)))
+      .toEqual(["Sol Ring", "Gargoyle Castle"]);
+  });
+
   test("nessuna riga, nessuna carta", () => {
     expect(recognize([])).toEqual([]);
   });

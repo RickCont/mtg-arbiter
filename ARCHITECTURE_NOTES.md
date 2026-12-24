@@ -1,6 +1,6 @@
 # Note di architettura: integrazione con phase.rs
 
-Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 5.
+Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 5, con lo studio di fattibilità della 6 (sezione 14).
 
 I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (23/12/2026); i numeri di riga valgono solo per quel commit. "Hot-seat" indica una partita in cui una sola persona gioca tutti i posti dallo stesso schermo. I posti sono P1-P6 nell'app e 0-5 nel motore.
 
@@ -343,6 +343,19 @@ L'ultima riga è misurata dopo la sezione 6.9, su un indirizzo nuovo. Nelle prim
 
 Gli effetti al minimo fermano solo lo sfondo 3D. La richiesta di meno animazioni, che phase.rs rispetta sia nel JavaScript sia nel CSS, ferma anche le pulsazioni e porta il consumo a quasi zero. La musica pesa poco. Da qui la scelta della sezione 6.9: meno animazioni sempre, musica spenta ed effetti al minimo all'inizio.
 
+**Il picco con Chromium 158 e successivi.** Alla prima partita il browser compila il motore e ne ottimizza le funzioni più usate: è questo a far salire la memoria. Il codice ottimizzato va nella cache del browser, e dalla seconda partita il picco non c'è più. Da Chromium 158 questo si è rotto. Misure del 24/12/2026 sull'S23, stessa build, stesso indirizzo e stesso service worker; la memoria è quella del processo della pagina:
+
+| Browser | Prima partita: costruzione, tavolo, picco | Partite successive |
+|---|---|---|
+| Samsung Internet 31 (Chromium 148) | 3,3 s, 3,8 s, 1,47 GB | 1,1-1,3 s, 1,4-1,7 s, 0,57-0,60 GB |
+| Chrome 159 | 3,6 s, 3,7 s, 1,17 GB | 2,0-2,2 s, 2,4-3,2 s, 1,4-1,5 GB |
+| Chrome 159, con il rimedio qui sotto | 3,8 s, 3,6 s, 1,27 GB | 1,7-1,9 s, 1,4-1,7 s, 0,69 GB, poi 0,51-0,59 |
+
+- **Causa.** V8 salva il codice più volte, a mano a mano che lo ottimizza, e ogni salvataggio dovrebbe sostituire il precedente. Per i file dati dal service worker, da Chromium 158 il canale di scrittura si consuma al primo uso (`ServiceWorkerCachedMetadataSender::Send`, in `cached_metadata_handler.cc`) e i salvataggi successivi si perdono. Il codice è ancora così nel ramo principale di Chromium.
+- **Non passa da solo.** La costruzione torna veloce dopo cinque o sei partite, il picco no: dopo 22 era ancora di 1,2-1,4 GB. Una funzione del motore, da sola, richiede più di 3 secondi di ottimizzazione e finisce sempre dopo il primo salvataggio, quindi si ricompila a ogni partita, due volte insieme: per il motore che costruisce e per quello del tavolo.
+- **Chi riguarda.** Oggi Chrome. Samsung Internet dovrebbe averlo quando passerà a Chromium 158 o successivo.
+- **Rimedio provato, non ancora nell'app.** Il service worker prende il solo `engine_wasm_bg.wasm` con `fetch(request, { cache: "force-cache" })`, cioè dalla cache HTTP del browser, e usa la propria copia se non ci riesce. Il salvataggio passa così dall'altra strada, che funziona. Provato anche senza rete; se il browser ha svuotato la cache HTTP la partita parte lo stesso, con il picco. Manca la prova attraverso il tunnel di `npm run phone`.
+
 **Il motore.** Il file è già compilato per occupare poco (`opt-level = 'z'`, LTO, un'unità di compilazione) e ottimizzato con `wasm-opt -Oz` da `scripts/build-wasm.sh` di phase.rs, che la nostra build su GitHub Actions esegue con binaryen installato: una seconda passata toglie lo 0,13%. Contiene anche l'IA e gli avversari LLM, che la nostra app non usa. Togliendo dal file le funzioni che esporta per loro e scartando il codice che resta irraggiungibile, si risparmiano 0,39 MB senza LLM e 1,0 MB (1,7%) senza IA né LLM: la stima è prudente, perché il codice raggiungibile solo dalla tabella delle funzioni indirette resta. Non vale una build modificata di phase.rs. La memoria del motore è quindi un costo dovuto alla sua dimensione, cioè alle regole di decine di migliaia di carte.
 
 ### 6.8 Solo le carte della partita
@@ -613,3 +626,181 @@ Con 3-4 thread una foto passa da 6,2-6,8 a 4,0-5,1 secondi; con 6 peggiora, perc
 - Misurata la lettura sul telefono (sezione 12.4): 3-4 thread la accorciano di circa un terzo, ma servono COOP e COEP, e per ora si resta su uno; la GPU sull'S23 oggi dà errori (WebGPU) o è più lenta del processore (WebGL). Se legge male, provare il modello small.
 - Per le carte in italiano servirebbero i nomi stampati nelle altre lingue, che i dati di phase.rs non hanno: andrebbero presi da Scryfall, che li ha per ogni stampa.
 - Per i token servirebbe il catalogo del motore (sezione 7).
+
+## 14. App Android nativa
+
+Milestone 6. L'app è nella cartella `android` e si installa con `npm run android` (INSTALL.md, sezione 4). Le misure sono del 24/12/2026, su un Galaxy S23 con WebView 159: alcune vengono dall'app, altre dalle app di prova con cui si è scelta la strada. Che cosa è provato e che cosa no è nella sezione 14.6.
+
+### 14.1 In breve
+
+- **Funziona, e il motore non è stato toccato.** La parte nativa è il guscio, la fotocamera e la lettura delle foto. Builder e tavolo restano le pagine di oggi, dentro una WebView.
+- **Il motore si importa com'è: in WASM.** Fa così anche phase.rs nella sua app Android: `client/src-tauri/src/mobile_compat.rs` risponde "piattaforma non supportata" a chi chiede il motore nativo.
+- **Compilarlo per Android si può**, e dà le stesse risposte del WASM. Per cominciare non serve (sezione 14.3).
+- **ML Kit prende il posto di PaddleOCR**: dà gli stessi dati (testo, fiducia e riquadro di ogni riga) e l'app legge una foto in 4-5 secondi, contro i 6,2-6,8 della pagina. Sui tavoli veri trova le stesse carte o di più (sezione 14.4).
+- **Il picco di memoria ha una causa e un rimedio**: non dipende dalla WebView ma da un difetto di Chromium 158 e successivi (sezione 6.7). Con i file serviti da un server HTTP dentro l'app il picco scende da 1,2-1,4 a 0,53 GB.
+
+### 14.2 Struttura
+
+```
+android/ (Kotlin)
+   Schermata unica, orizzontale
+     WebView  <- file dentro l'APK, da un server HTTP nell'app, su localhost
+        Builder (la nostra app) -> worker con il motore WASM -> iframe con il tavolo di phase.rs
+     Fotocamera: CameraX -> ML Kit -> righe di testo
+        |  messaggio alla pagina: TextLine[]
+        v
+     CardCatalog.recognize -> elenco da controllare -> zona o pool   (come oggi)
+```
+
+| Parte | Oggi | App Android |
+|---|---|---|
+| `src/domain`, `src/ui`, `src/adapters/phase` | | Gli stessi file, tranne il punto in cui la UI apre la fotocamera |
+| Avvio (`src/main.tsx`) | Collega gli adapter del browser | Lo stesso file: se trova la fotocamera dell'app la collega, e non registra il service worker |
+| Lettura delle foto | PaddleOCR in un worker | ML Kit |
+| Fotocamera | `getUserMedia` in `Camera.tsx` | CameraX, dietro la porta `CardCamera`, che restituisce le righe lette. Se manca, la UI usa `Camera.tsx` |
+| Galleria | `<input type="file">` | Selettore di foto di Android |
+| File dell'app senza rete | Service worker | Sono nell'APK, dati alla WebView da un piccolo server HTTP nell'app. Il service worker non serve (vedi sotto) |
+| Board salvato | `localStorage` dell'indirizzo | `localStorage` della WebView, a un indirizzo che non cambia mai |
+
+Che cosa si guadagna: niente tunnel né computer acceso per installare; nessun primo download di 74 MB; il board non si perde più a ogni nuovo indirizzo di `npm run phone`; una lettura delle foto più veloce (sezione 14.4).
+
+I file in `android/app/src/main/java/app/arbiter`:
+
+- `MainActivity.kt`: la schermata, la WebView e la sua cache, il tasto indietro, il canale con la pagina.
+- `LocalServer.kt`: il server HTTP. Ascolta solo dentro il telefono, risponde solo all'indirizzo `localhost:28417` e dà solo i file dell'APK. È l'unica parte con test suoi (`LocalServerTest.kt`).
+- `CameraPanel.kt`: anteprima, scatto, galleria, attesa.
+- `PhotoText.kt`: la lettura con ML Kit, che restituisce i `TextLine` del dominio.
+
+Il canale è un oggetto `arbiterAndroid` che l'app dà alla pagina, solo al suo indirizzo. La pagina manda `"camera"`; l'app risponde una volta con le righe, "chiusa" o un errore (`src/adapters/android/androidCamera.ts`). La foto non passa mai dalla pagina.
+
+Gradle prende i file da `dist`, senza quelli che nell'app non servono: service worker, PaddleOCR, dati completi delle carte, draft e musica. Il motore va nell'APK già compresso, e il server lo manda così: un file può occupare al massimo un ottavo della cache, 40 MB su 320, e non compresso ne pesa 58.
+
+**Da dove arrivano i file.** Un guscio minimo con la build di produzione nell'APK (WebView 159) apre il Builder, costruisce la partita nel worker e mostra il tavolo. Conta molto da dove arrivano i file, perché decide se il motore compilato resta in cache (sezione 6.7):
+
+| Da dove arrivano i file | Costruzione | Tavolo | Picco al tavolo |
+|---|---|---|---|
+| Dall'APK, con `shouldInterceptRequest` | 2,9-3,3 s | 3,9-4,6 s | 1,0-1,2 GB, a ogni partita |
+| Dal service worker | 1,2-1,4 s dopo cinque o sei partite | 2,1-2,8 s | 1,2-1,7 GB, a ogni partita |
+| Da un server HTTP su localhost, con la cache a 320 MB | 1,3-1,9 s dalla seconda partita | 1,5-2,8 s dalla seconda | 1,2-1,4 GB alla prima, 0,57-0,77 alla seconda, 0,53-0,56 alla terza |
+
+- La scelta è l'ultima: tempi e memoria diventano quelli di Samsung Internet. I file passati con `shouldInterceptRequest` non entrano nella cache HTTP, e senza quella il codice compilato non si conserva.
+- La cache della WebView è di 20 MB, troppo pochi: l'app la porta a 320 con `HttpCache.setQuotaBytes` (androidx.webkit 1.17). Nella prova da un'installazione pulita il limite nuovo è servito dopo un riavvio dell'app.
+- L'indirizzo deve restare sempre lo stesso, porta compresa, perché da lui dipende il board salvato.
+- Dopo un aggiornamento l'app svuota la cache, perché gli stessi indirizzi danno file diversi.
+
+**L'app vera, con il server al suo interno.** Quattro partite di fila con 48 carte, a cache vuota:
+
+| Partita | Costruzione | Tavolo | Picco al tavolo |
+|---|---|---|---|
+| Prima | 3,0 s | 4,1 s | 1455 MB |
+| Seconda | 1,3 s | 1,8 s | 511 MB |
+| Terza | 1,3 s | 1,6 s | 536 MB |
+| Quarta | 1,2 s | 1,5 s | 522 MB |
+
+- I tempi della seconda vengono da un altro giro, perché durante il primo il telefono serviva per altro e la pagina era in pausa.
+- Chiudendo e riaprendo l'app i tempi restano quelli buoni: 1,2-1,4 e 1,6-1,9 secondi. Solo la prima partita dopo un'installazione o un aggiornamento è lenta e arriva a 1,4 GB.
+- A partita ferma la memoria è 0,4-0,5 GB. La CPU, in percentuale di un core, è al 10% per il processo dell'app e al 7% per la pagina, contro il 2,4-2,8% misurato in Samsung Internet: la causa non è nota, e conta per la batteria. In secondo piano la pagina si ferma.
+
+Se Android chiude il processo della WebView per liberare memoria, l'app se ne accorge (`onRenderProcessGone`) e riapre la pagina: provato facendola terminare a partita aperta. Torna il Builder con il board salvato; la partita in corso si perde.
+
+I board salvati nella PWA non passano da soli all'app: sono sotto un altro indirizzo.
+
+Alternative scartate:
+
+- **Riscrivere tutto in Compose.** Il Builder si potrebbe; il tavolo no: la UI di phase.rs è di circa 136.000 righe di file `.tsx` e cambia di continuo. Rifarne anche solo una parte vuol dire perdere l'aggiornamento con un comando.
+- **Tauri**, che phase.rs usa per la sua app: aggiunge Rust alla build senza portare il motore nativo, e il codice per ML Kit andrebbe scritto comunque in Kotlin.
+
+### 14.3 Importare il motore Rust
+
+| Strada | Che cosa comporta | Giudizio |
+|---|---|---|
+| **A. WASM nella WebView** | Niente: è la build di oggi, copiata nell'APK | Scelta per la 6.2 |
+| **B. Libreria nativa solo per costruire la partita** | Un nostro crate, più `scenarioBuilder.ts` da riscrivere o da collegare. Il tavolo carica comunque il WASM: due motori nell'app | Accorcia solo la costruzione, di 1-2 secondi. Non conviene |
+| **C. Libreria nativa anche per il tavolo** | Come B, più un ponte per il worker di phase.rs, che importa 69 funzioni del motore e si aspetta risposte immediate | Non serve per il picco, che si toglie con la cache. Resta la strada che può ridurre di più la memoria a partita ferma |
+
+**Prova.** Un crate di prova con le otto funzioni della sezione 5.1 compila per Android senza toccare phase.rs. Gli si sono date le 124 chiamate con cui l'app costruisce un board di 46 carte e quattro giocatori:
+
+- **Risposte**: 118 su 124 identiche a quelle del WASM, sia sul Mac sia sull'S23. Le altre 6 sono esportazioni della partita e differiscono solo negli identificativi della sessione, che il crate di prova non imposta.
+- **Tempo**: 0,55-0,62 secondi sull'S23. Sul Mac nativo e WASM impiegano lo stesso tempo (0,22-0,24): il motore nativo non calcola più in fretta, evita di caricare e compilare 58 MB di WASM.
+- **Memoria**: 76 MB al picco sull'S23, con le sole carte della partita.
+- **Dimensione**: la libreria è di 78 MB, 33 compressa, contro i 18 del WASM.
+
+Dei circa 465 MB di una partita ferma, circa 350 sono soprattutto il codice del motore compilato dal browser (sezione 6.7): è ciò che C potrebbe togliere. Quanto tolga davvero non è misurato.
+
+Se si arriva a B o C, si fa così:
+
+1. **Un crate nostro**, per esempio `android/engine`, che dipende da `vendor/phase/crates/engine`. Quel crate non usa wasm-bindgen; `crates/engine-wasm` invece non si può riusare: produce solo un `cdylib`, e le sue funzioni prendono e restituiscono valori JavaScript, che fuori dal WASM fanno terminare il programma. Vanno riscritte le otto della sezione 5.1, con JSON in ingresso e in uscita. Come i crate di phase.rs, il nostro deve dichiarare `#![recursion_limit = "512"]`, altrimenti non compila. Non si modifica niente in `vendor/phase`.
+2. **Il ponte con Kotlin**: poche funzioni, tutte di testo, quindi basta il crate `jni`. UniFFI genera il codice Kotlin da solo, ma aggiunge una dipendenza e un passaggio alla build: ha senso se le funzioni diventano molte.
+3. **La compilazione**: `cargo ndk -t arm64-v8a build --release`, con il risultato in `jniLibs/`. Serve il Rust nightly indicato da `vendor/phase/rust-toolchain.toml`, perché il manifest di phase.rs usa una funzione sperimentale di cargo. NDK 28 o successivo, che allinea le librerie alle pagine da 16 KB richieste da Google Play (verificato con la r28c).
+4. **Tre attenzioni**: il motore va chiamato da un thread con 16 MB di stack, come vuole phase.rs (`.cargo/config.toml`); il profilo di release di phase.rs ha `panic = "abort"`, che in una libreria chiuderebbe l'app intera, quindi serve `unwind`; lo stato è di un solo thread per volta.
+5. **Meglio su GitHub Actions**: su questo Mac il crate `engine`, ottimizzato, occupa circa 5 GB di RAM per 4-6 minuti, e NDK e file intermedi quasi 5 GB di disco.
+
+### 14.4 ML Kit
+
+Libreria `com.google.mlkit:text-recognition:16.0.1`, con il modello dentro l'app: funziona subito e senza rete. La documentazione parla di circa 4 MB; la sola libreria nativa ne occupa 11, non compressa. L'altra versione (0,26 MB) scarica il modello da Google Play Services, e finché non è arrivato non trova niente. Richiede Android 6 (API 23).
+
+| `TextLine` (`src/domain/cardRecognition.ts`) | `Text.Line` di ML Kit |
+|---|---|
+| `text` | `getText()` |
+| `confidence`, da 0 a 1 | `getConfidence()`, da 0 a 1 |
+| `box` | `getBoundingBox()`, in pixel della foto |
+
+**Prova sull'S23.** Carte trovate con sicurezza dal nostro riconoscimento dei nomi, a partire dalle righe di ML Kit e da quelle di PaddleOCR:
+
+| Foto | PaddleOCR | ML Kit, foto intera | ML Kit, riquadri da 960 pixel |
+|---|---|---|---|
+| 40 carte disegnate, metà capovolte | 39 | 38, in 0,60 s | 39, in 3,1 s |
+| Le stesse, da più lontano | 39 | 39, in 0,62 s | 39, in 1,9 s |
+| 7 carte disegnate | 7 | 6, in 0,29 s | 7, in 2,5 s |
+| Foto vera: 8 terre a ventaglio di un mazzo Commander | 2 | | 7, in 2,5 s |
+
+I tempi comprendono due letture, diritta e capovolta. Quelli di PaddleOCR sullo stesso telefono sono 6,2-6,8 secondi a foto (sezione 12.4), su altre foto. Queste due foto vere sono prese da internet.
+
+**Tre foto dei tavoli dell'utente**, da 1600x1200 pixel, lette con l'app. PaddleOCR è quello della pagina, eseguito sul computer:
+
+| Foto | PaddleOCR | ML Kit | Tempo sull'S23 |
+|---|---|---|---|
+| Tavolo intero su un playmat, 14 carte con proxy e carte dell'avversario capovolte | 1 | 5, tutte incerte | 4,8 s |
+| 4 carte da vicino, una capovolta | 4 | 4, tutte sicure | 4,7 s |
+| 4 carte da vicino | 4 | 4, di cui 3 sicure | 3,8 s |
+
+- **Il limite è la risoluzione.** Nella prima foto i titoli sono alti circa 10 pixel, e nessuno dei due lettori ci arriva. L'app scatta a 4080x3060, 6,5 volte quei pixel, ma lo stesso tavolo fotografato con l'app non è ancora stato provato.
+- Le scritte del playmat fanno proporre carte che non ci sono: "Command Zone" diventa Command Tower. Restano tutte incerte, quindi non sono scelte da sole.
+- **Le carte di lato si leggono**, senza un passaggio in più: con le stesse foto girate di 90 gradi le carte trovate sono 6, 4 e 4.
+
+Che cosa si è imparato:
+
+- **Le carte capovolte vanno girate davvero.** Dire a ML Kit che la foto è ruotata di 180 gradi non ha effetto sulle righe lette: bisogna ruotare i pixel e leggere due volte, tenendo per ogni riga la lettura migliore. Con una lettura sola si trova circa metà delle 40 carte.
+- **Riquadri da 960 pixel, non altri.** A 1280 le carte trovate scendono a 29 su 40; a 720 ingranditi il tempo sale fino a 16 secondi. La scelta migliore è foto intera più riquadri da 960: circa 3-3,5 secondi in tutto.
+- **`SURE` resta a 0,75.** ML Kit è meno sicuro di sé, e alzarne la fiducia è stato provato: si guadagnano una o due carte, ma ne diventano sicure anche di sbagliate. È meglio una carta giusta da confermare che una sbagliata sul board.
+- **I riquadri tagliano le righe, e i pezzi ingannano**: un "Mountain" è venuto da "Land — Mountain Forest", un "Lance" da "Vigilance". Ora il riconoscimento scarta una riga che è il pezzo di una più lunga letta nello stesso punto, e in ogni punto tiene una carta sola. Su tutte le foto provate nessuna carta sbagliata risulta sicura, e quelle da controllare scendono da 20 a 12.
+
+Se con le foto vere non bastasse, si eseguono i modelli di oggi con onnxruntime per Android, che non ha il limite di un solo thread della pagina web (sezione 12.4).
+
+La lettura avviene sul telefono e la foto non esce, ma ML Kit manda a Google dati sull'uso e sulle prestazioni: oggi l'app contatta solo Scryfall, per le immagini delle carte. Pubblicandola, andrebbe dichiarato.
+
+Dopo la prima versione, che scatta e legge, la stessa libreria permette la lettura dal vivo: si passa il telefono sul tavolo e le carte si aggiungono mano a mano.
+
+### 14.5 Dimensioni e distribuzione
+
+L'APK di prova è di 97 MB, per i soli telefoni a 64 bit: 18 sono il motore, 11 la libreria di ML Kit. Sul telefono, dopo qualche partita, si aggiungono circa 200 MB di dati, quasi tutti cache con il motore compilato: la cache può arrivare a 320, e Android può svuotarla. La musica ne aggiungerebbe 41 ed è fuori; senza, il tavolo ha solo gli effetti sonori. Una build di release, con il codice Kotlin ridotto, peserebbe meno: non è ancora stata fatta.
+
+Per uso personale basta `adb install`. Da gennaio 2027 Google estende a tutti i paesi l'obbligo di registrare le app con uno sviluppatore verificato: le installazioni con adb ne sono escluse, e per dare l'app a pochi amici c'è un account gratuito fino a 50 dispositivi. Per il Play Store le dimensioni non sono un problema (limite di 500 MB), ma andrebbero prima valutati i diritti su nomi e immagini delle carte.
+
+### 14.6 Che cosa è provato
+
+| Affermazione | Stato |
+|---|---|
+| Il motore si compila per Android a 64 bit | Provato: libreria di 78 MB, allineata a 16 KB, con le otto funzioni per Kotlin |
+| Risposte uguali tra motore nativo e WASM | Provato su 124 chiamate, sul Mac e sull'S23. Chiamate da un programma di prova, non ancora da Kotlin |
+| Web Worker, WASM e iframe con i file presi dall'APK | Provato sull'S23: partita costruita e tavolo aperto |
+| ML Kit sulle carte | Provato sull'S23 con quattro foto disegnate e cinque vere, tre delle quali dei tavoli dell'utente. Manca un tavolo intero fotografato con l'app |
+| Fotocamera, permesso, galleria, annullamento, tasto indietro | Provati nell'app. Lo scatto è stato provato senza carte davanti; con le carte, una foto scelta dalla galleria |
+| Causa del picco di memoria al tavolo | Trovata, nel codice di Chromium e con le misure (sezione 6.7) |
+| Rimedio nella WebView | Provato nell'app, con il server al suo interno |
+| Ripresa dopo la chiusura della WebView | Provata: torna il board, non la partita |
+| Aggiornamento dell'app con il board salvato | Provato, reinstallando sopra |
+| Partita senza internet | Provata bloccando alla pagina ogni indirizzo esterno: mancano solo le immagini delle carte. Non provata in modalità aereo |
+| Durata della batteria, altri telefoni, build di release | Non provati |
+
+Fonti: [ML Kit, riconoscimento del testo](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) e [Text.Line](https://developers.google.com/android/reference/com/google/mlkit/vision/text/Text.Line); [dati raccolti da ML Kit](https://developers.google.com/ml-kit/terms); [WebViewAssetLoader](https://developer.android.com/reference/androidx/webkit/WebViewAssetLoader); [chiusura della WebView](https://developer.android.com/develop/ui/views/layout/webapps/handle-termination); [versioni di androidx.webkit](https://developer.android.com/jetpack/androidx/releases/webkit); [pagine da 16 KB](https://developer.android.com/guide/practices/page-sizes); [verifica degli sviluppatori](https://developer.android.com/developer-verification/guides/faq) e [account a distribuzione limitata](https://support.google.com/android-developer-console/answer/17131204); [limiti di Google Play](https://support.google.com/googleplay/android-developer/answer/9859372).

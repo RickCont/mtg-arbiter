@@ -149,6 +149,18 @@ const overlap = (a: TextLine["box"], b: TextLine["box"]): number => {
 };
 
 /**
+ * Un pezzo di una riga più lunga, letta intera in un altro passaggio sulla foto: chi legge a riquadri taglia le righe
+ * sul bordo, e "Mountain" può essere la fine di "Land — Mountain Forest".
+ */
+function fragment(line: TextLine, text: string, lines: readonly TextLine[]): boolean {
+  return lines.some((other) => {
+    if (other === line || other.box.width <= line.box.width || overlap(other.box, line.box) < 0.7) return false;
+    const whole = compact(other.text);
+    return whole.length > text.length && whole.includes(text);
+  });
+}
+
+/**
  * Prepara il riconoscimento in un elenco ordinato dalla carta più giocata alla meno giocata, che decide tra nomi
  * ugualmente simili. Restituisce le carte trovate, dall'alto in basso nella foto, con il testo letto e una fiducia
  * da 0 a 1: quella di chi ha letto, ridotta da errori, lettere in più e parti coperte.
@@ -226,6 +238,8 @@ export function cardRecognition(cards: readonly CardInfo[]): (lines: readonly Te
       // Più parole del nome sono una frase che lo contiene, o che gli somiglia: "counter on it" non è Counterpoint.
       if (words(line.text) > words(matched.name.card.name) + 1) continue;
       const { key } = matched.name;
+      // Un nome di più parole letto senza errori resta: la riga più lunga può essere due titoli vicini letti insieme.
+      if (!(matched.errors === 0 && matched.junk === 0 && matched.visible === 1 && words(line.text) > 1) && fragment(line, text, lines)) continue;
       // Nelle carte stampate fino al 1997 la riga del tipo di una creatura è "Summon" e il tipo: "Summon Wall".
       if (text.startsWith("summon") && text !== key) continue;
       if (BASIC_LANDS.has(key) && typeLinePart(line, lines)) continue;
@@ -233,8 +247,8 @@ export function cardRecognition(cards: readonly CardInfo[]): (lines: readonly Te
       const lowercase = /^[a-km-z]/.test(line.text.trimStart());
       const confidence = line.confidence * similarity(matched) * (RULES_WORDS.has(key) ? 0.4 : 1) * (lowercase ? 0.6 : 1);
       const card = matched.name.card;
-      // La stessa riga letta due volte, per esempio in due pezzi sovrapposti, è una carta sola.
-      const twin = found.findIndex((other) => other.card.id === card.id && overlap(other.line.box, line.box) > 0.5);
+      // La stessa riga letta più volte è una carta sola, anche se una lettura fa pensare a un'altra: resta la migliore.
+      const twin = found.findIndex((other) => overlap(other.line.box, line.box) > 0.5);
       if (twin < 0) found.push({ line, card, confidence });
       else if (confidence > found[twin]!.confidence) found[twin] = { line, card, confidence };
     }

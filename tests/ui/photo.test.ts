@@ -176,3 +176,32 @@ test("se Android chiude l'app mentre si sceglie una foto dalla galleria, alla ri
   await page.locator("aside input[type=search]:enabled").waitFor();
   await expect(lost.count()).resolves.toBe(0);
 });
+
+test("nell'app Android la fotocamera è quella nativa: arrivano le righe lette, e si controllano come sempre", async () => {
+  const page = await openBuilder(PHONE, undefined, (page) => page.addInitScript(() => {
+    const answers: object[] = [];
+    const channel = {
+      onmessage: null as ((event: { data: string }) => void) | null,
+      postMessage: (message: string) => {
+        if (message === "camera") setTimeout(() => channel.onmessage?.({ data: JSON.stringify(answers.shift()) }), 0);
+      },
+    };
+    Object.assign(window, { arbiterAndroid: channel, answers });
+  }));
+  const scan = async (answer: object) => {
+    await page.evaluate((answer) => { (window as unknown as { answers: object[] }).answers.push(answer); }, answer);
+    await page.getByRole("button", { name: "Da una foto" }).tap();
+  };
+
+  await scan({ closed: true });
+  await scan({ error: "La fotocamera non parte" });
+  expect(await dialog(page, "La foto non si è letta").getByRole("alert").innerText()).toBe("La fotocamera non parte");
+  await press(page, "Chiudi");
+
+  await scan({ lines: TABLE });
+  await dialog(page, "Carte nella foto: 4").waitFor();
+  expect(await foundCards(page)).toEqual(["Sol Ring*", "Lightning Bolt*", "Vigilance ?", "Divine Verdict ?"]);
+  await press(page, "Metti 2 carte nel pool");
+  expect(await waitingCards(page)).toEqual(["Sol Ring", "Lightning Bolt"]);
+  await page.context().close();
+});
