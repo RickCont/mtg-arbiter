@@ -15,11 +15,13 @@ export const control: {
   failure?: string;
   /** Le righe che il lettore finto trova in qualunque foto. */
   lines: TextLine[];
+  /** Il tipo e la dimensione delle foto che ha letto. */
+  photos: { type: string; size: number }[];
   /** Dice alla copia finta sul dispositivo a che punto è. */
   offline: (state: OfflineState) => void;
   /** Quante volte l'app ha chiesto di riprovare il download. */
   retries: number;
-} = { gate: Promise.resolve(), lines: [], offline: (state) => { for (const listener of offlineListeners) listener(state); }, retries: 0 };
+} = { gate: Promise.resolve(), lines: [], photos: [], offline: (state) => { for (const listener of offlineListeners) listener(state); }, retries: 0 };
 
 const offlineListeners = new Set<(state: OfflineState) => void>();
 /** La copia dell'app sul dispositivo: non sa niente finché un test non usa control.offline. */
@@ -33,8 +35,9 @@ export const fakeOffline: OfflineCopy = {
 
 /** Legge in ogni foto le righe di control.lines. */
 export const fakeReader: PhotoReader = {
-  async read(_photo, { signal, onProgress } = {}) {
+  async read(photo, { signal, onProgress } = {}) {
     signal?.throwIfAborted();
+    control.photos.push({ type: photo.type, size: photo.size });
     onProgress?.({ stage: "reading", fraction: 0.5 });
     await Promise.race([control.gate, new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)))]);
     signal?.throwIfAborted();

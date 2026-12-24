@@ -26,8 +26,9 @@ const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
 
 async function photograph(page: Page, lines: TextLine[]) {
   await page.evaluate((lines) => { window.control.lines = lines; }, lines);
-  const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Da una foto" }).tap();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Dalla galleria" }).tap();
   await (await chooser).setFiles(PHOTO);
 }
 
@@ -122,4 +123,56 @@ test("se la lettura si blocca lo dice, e si può riprovare", async () => {
   await photograph(page, TABLE); // anche la stessa foto
   await dialog(page, "Carte nella foto: 4").waitFor();
   await page.context().close();
+});
+
+test("la fotocamera si apre dentro l'app: si scatta, la foto si legge e la fotocamera si spegne", async () => {
+  for (const viewport of [PHONE, { width: 750, height: 340 }]) {
+    const page = await openBuilder(viewport);
+    await page.evaluate((lines) => { window.control.lines = lines; window.control.photos = []; }, TABLE);
+    await page.getByRole("button", { name: "Da una foto" }).tap();
+    const camera = dialog(page, "Fotografa le carte");
+    const preview = camera.getByLabel("Anteprima della fotocamera");
+    await expect.poll(() => preview.evaluate((video: HTMLVideoElement) => video.videoWidth > 0 && !video.paused)).toBe(true);
+    expect(await layoutProblems(page)).toEqual([]);
+
+    await page.getByRole("button", { name: "Scatta" }).tap();
+    await dialog(page, "Carte nella foto: 4").waitFor();
+    const [photo] = await page.evaluate(() => window.control.photos);
+    expect(photo!.type).toMatch(/^image\//);
+    expect(photo!.size).toBeGreaterThan(1000);
+    await expect(camera.count()).resolves.toBe(0);
+    await page.context().close();
+  }
+});
+
+test("senza il permesso della fotocamera lo dice, e la foto si sceglie dalla galleria", async () => {
+  const page = await openBuilder(PHONE, undefined, (page) => page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("negato", "NotAllowedError"));
+  }));
+  await page.evaluate((lines) => { window.control.lines = lines; }, TABLE);
+  await page.getByRole("button", { name: "Da una foto" }).tap();
+  const camera = dialog(page, "Fotografa le carte");
+  await expect(camera.getByRole("alert").textContent()).resolves.toContain("non ha il permesso");
+  await expect(page.getByRole("button", { name: "Scatta" }).count()).resolves.toBe(0);
+  expect(await layoutProblems(page)).toEqual([]);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Dalla galleria" }).tap();
+  await (await chooser).setFiles(PHOTO);
+  await dialog(page, "Carte nella foto: 4").waitFor();
+});
+
+test("se Android chiude l'app mentre si sceglie una foto dalla galleria, alla riapertura lo dice", async () => {
+  const page = await openBuilder();
+  await page.getByRole("button", { name: "Da una foto" }).tap();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Dalla galleria" }).tap();
+  await chooser; // e la foto non arriva mai: la pagina riparte
+  await page.reload();
+  const lost = dialog(page, "La foto non si è letta");
+  await expect(lost.getByRole("alert").textContent()).resolves.toContain("Android ha chiuso l'app");
+  await press(page, "Chiudi");
+  // Solo alla prima riapertura.
+  await page.reload();
+  await page.locator("aside input[type=search]:enabled").waitFor();
+  await expect(lost.count()).resolves.toBe(0);
 });

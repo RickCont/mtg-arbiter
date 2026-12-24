@@ -26,8 +26,9 @@ const TABLE: readonly TableCard[] = [
 ];
 
 async function photograph(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
-  const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Da una foto" }).tap();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Dalla galleria" }).tap();
   await (await chooser).setFiles(file);
 }
 

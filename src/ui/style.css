@@ -268,6 +268,40 @@ option {
 }
 
 /* Le carte trovate in una foto, su due colonne se c'è posto: si tocca una carta per sceglierla o scartarla. */
+/* La fotocamera: l'anteprima più grande che sta sullo schermo, i comandi accanto. */
+.camera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.camera video {
+  display: block;
+  max-width: calc(100vw - 200px);
+  max-height: calc(100dvh - 120px); /* il titolo e i margini del riquadro */
+  border-radius: 8px;
+  background: #000;
+}
+
+.camera .hint {
+  max-width: 320px;
+}
+
+.camera-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.camera-actions button {
+  padding: 0 16px;
+}
+
+.camera-actions .primary {
+  height: 56px;
+}
+
 .found {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

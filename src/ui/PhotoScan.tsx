@@ -1,12 +1,14 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CardCandidate } from "../domain/card.ts";
 import { SURE } from "../domain/cardRecognition.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
 import type { PhotoReader, ReadingProgress } from "../ports/PhotoReader.ts";
+import { Camera } from "./Camera.tsx";
 import { CameraIcon } from "./icons.tsx";
 import { Popup } from "./Popup.tsx";
 
 type Reading =
+  | { camera: true }
   | { controller: AbortController; progress: ReadingProgress }
   | { found: CardCandidate[]; chosen: boolean[] }
   | { error: string };
@@ -21,14 +23,39 @@ interface Props {
 }
 
 /**
+ * Mentre si sceglie una foto dalla galleria l'app è in secondo piano, e Android può chiuderla per liberare memoria:
+ * la pagina riparte, e la foto è persa. Questo segno, nella sessione della scheda, lo fa sapere alla pagina che riparte.
+ */
+const CHOOSING = "mtg-arbiter:choosing-photo";
+/** Un segno più vecchio è di una scelta finita senza che la pagina lo sapesse. */
+const CHOOSING_FOR = 10 * 60_000;
+
+function lostPhoto(): boolean {
+  const since = Number(sessionStorage.getItem(CHOOSING));
+  sessionStorage.removeItem(CHOOSING);
+  return since > 0 && Date.now() - since < CHOOSING_FOR;
+}
+/** Letto una volta sola, all'avvio della pagina: dopo, il segno è di questa pagina. */
+const LOST = lostPhoto();
+
+/**
  * Riconosce le carte in una foto, scattata al momento o presa dalla galleria. Le carte trovate si controllano in un
  * elenco, e quelle scelte finiscono nella zona scelta, o nel pool come quelle cercate per nome. La foto non lascia il telefono.
  */
 export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const [reading, setReading] = useState<Reading | null>(null);
+  const [reading, setReading] = useState<Reading | null>(() =>
+    LOST ? { error: "La foto non è arrivata: Android ha chiuso l'app mentre era aperta la galleria, per liberare memoria. Con Scatta, la fotocamera resta dentro l'app." } : null);
 
-  async function read(photo: File, catalog: CardCatalog) {
+  // Chiusa la galleria senza scegliere, la pagina è ancora qui: il segno non serve più.
+  useEffect(() => {
+    const element = input.current!;
+    const chosen = () => sessionStorage.removeItem(CHOOSING);
+    element.addEventListener("cancel", chosen);
+    return () => element.removeEventListener("cancel", chosen);
+  }, []);
+
+  async function read(photo: Blob, catalog: CardCatalog) {
     const controller = new AbortController();
     const onProgress = (progress: ReadingProgress) =>
       setReading((now) => (now && "controller" in now && now.controller === controller ? { controller, progress } : now));
@@ -40,6 +67,12 @@ export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
     } catch (error) {
       if (!controller.signal.aborted) setReading({ error: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  function gallery() {
+    sessionStorage.setItem(CHOOSING, String(Date.now()));
+    input.current?.click();
+    setReading(null);
   }
 
   function cancel() {
@@ -54,19 +87,24 @@ export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
 
   return (
     <>
-      <button type="button" className="photo" aria-label="Da una foto" title="Da una foto" disabled={!catalog} onClick={() => input.current?.click()}>
+      <button type="button" className="photo" aria-label="Da una foto" title="Da una foto" disabled={!catalog} onClick={() => setReading({ camera: true })}>
         <CameraIcon />
       </button>
-      <input ref={input} type="file" accept="image/*" aria-label="Foto delle carte" hidden onChange={(event) => {
-        const photo = event.target.files?.[0];
-        event.target.value = ""; // la stessa foto, scelta di nuovo, si rilegge
-        if (photo && catalog) void read(photo, catalog);
-      }} />
+      <input ref={input} type="file" accept="image/*" aria-label="Foto delle carte" hidden
+        onChange={(event) => {
+          sessionStorage.removeItem(CHOOSING);
+          const photo = event.target.files?.[0];
+          event.target.value = ""; // la stessa foto, scelta di nuovo, si rilegge
+          if (photo && catalog) void read(photo, catalog);
+        }} />
+      {reading && "camera" in reading && (
+        <Camera onPhoto={(photo) => catalog && void read(photo, catalog)} onGallery={gallery} onClose={cancel} />
+      )}
       {reading && "controller" in reading && (
         <Popup title="Lettura della foto">
           <p className="hint" role="status">
             {reading.progress.stage === "preparing"
-              ? "Preparo il lettore. La prima volta lo scarica: circa 22 MB."
+              ? "Preparo il lettore."
               : "Cerco i nomi delle carte: qualche secondo."}
           </p>
           {reading.progress.stage === "preparing"

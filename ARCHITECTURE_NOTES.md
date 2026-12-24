@@ -520,17 +520,25 @@ La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/
 | Adapter PaddleOCR | `src/adapters/ocr` | Un worker per ogni foto, chiuso alla fine per liberare la memoria. [paddleocr](https://www.npmjs.com/package/paddleocr) (MIT) prepara le immagini e interpreta i risultati, [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) (MIT) esegue i modelli in WebAssembly |
 | Modelli | `src/adapters/ocr/models` | PP-OCRv6 tiny per trovare le righe (1,8 MB) e leggerle (4,5 MB), PP-LCNet per le righe capovolte (1 MB): Apache 2.0, provenienza nel README della cartella |
 | Riconoscimento dei nomi | `src/domain/cardRecognition.ts` | Dalle righe alle carte (`CardCandidate[]`), con `CardCatalog.recognize` |
-| UI | `src/ui/PhotoScan.tsx` | Lettura con avanzamento e Annulla, poi l'elenco da controllare |
+| UI | `src/ui/PhotoScan.tsx`, `src/ui/Camera.tsx` | La fotocamera dentro l'app o una foto dalla galleria, la lettura con avanzamento e Annulla, poi l'elenco da controllare |
 
 Modelli e motore WebAssembly (14,8 MB), circa 22 MB, il service worker li scarica all'installazione con gli altri file dell'app. `tests/pwa/pwa.test.ts` legge una foto anche a server spento. onnxruntime gira su un solo thread: per usarne di più servirebbe l'isolamento cross-origin (intestazioni COOP e COEP), da provare con tutto ciò che la pagina carica da altri siti, come le immagini delle carte da Scryfall.
 
-### 12.1 Leggere
+### 12.1 Scattare
+
+All'inizio la foto si sceglieva con `<input type="file">`, che su Android apre l'app Fotocamera. Sull'S23, il 24/12/2026, a volte dopo lo scatto non succedeva niente. Il registro di Android (`adb logcat`) ha mostrato perché: con la Fotocamera Samsung in primo piano, lmkd ha chiuso Samsung Internet, che era in secondo piano, per liberare memoria ("low watermark is breached and swap is low"). Al ritorno l'app è ripartita da capo, senza la foto.
+
+Ora la fotocamera sta dentro l'app (`getUserMedia`, fotocamera posteriore, fino a 4096x3072): l'app non va mai in secondo piano. Scatta chiede la foto al sensore con `ImageCapture.takePhoto`, di solito più grande dell'anteprima; se manca, o se la foto esce ruotata rispetto all'anteprima (il lettore raddrizza le righe capovolte, non quelle di traverso), vale un fotogramma dell'anteprima. Lo stream si ferma appena si scatta o si chiude il riquadro. Senza permesso o senza fotocamera il riquadro lo dice, e resta Dalla galleria.
+
+Anche la galleria manda l'app in secondo piano. Prima di aprirla l'app lascia un segno nel `sessionStorage` della scheda, che resta anche se Android la chiude: se la pagina riparte con il segno, di meno di 10 minuti, dice che la foto non è arrivata e perché. Il segno si toglie quando la foto arriva o la scelta si annulla. I test usano la fotocamera finta di Chrome (`--use-fake-device-for-media-stream`).
+
+### 12.2 Leggere
 
 Il lettore vede la foto fino a 4096 pixel sul lato lungo: le foto dei telefoni, di solito 4032x3024, restano intere. Le righe si cercano in una copia ridotta a 3200 pixel, poi si leggono sulla foto intera. Ridurre la foto prima costa caro: in una foto di un tavolo ripreso da seduti (4000x2662) i nomi sono alti una ventina di pixel, e le righe trovate passano da 50 a foto intera a 10 a 2048 pixel e a una sola a 1600. Cercandole a 2560 pixel se ne trovano 16 in 1,1 secondi, a 3200 28 in 1,7, a foto intera 50 in 2,9 (su questo Mac). Il modello small legge un po' meglio del tiny ma è 3-5 volte più lento: su un telefono conta di più il tempo.
 
 Il lettore conosce anche il cinese: gli si chiede di usare solo i caratteri delle carte in inglese, altrimenti nelle macchie vede ideogrammi. Le righe capovolte, come quelle delle carte degli avversari, le raddrizza il terzo modello.
 
-### 12.2 Riconoscere i nomi
+### 12.3 Riconoscere i nomi
 
 Una foto contiene molto più dei nomi: tipi, regole, testo di colore, illustratori, numeri. Una riga vale come carta solo se è il nome di una carta e poco altro, come il titolo in cima a ogni carta; ogni riga così è una carta, quindi due copie sono due righe. Il confronto ignora maiuscole, spazi, punteggiatura e accenti ("Sigilof Sleep" è Sigil of Sleep, "Lim-Dul's Vault" è Lim-Dûl's Vault) e accetta lettere sbagliate in proporzione alla lunghezza: nessuna fino a 4 lettere, poi una ogni tre lettere in più, fino a 5. I nomi da confrontare lettera per lettera si scelgono prima tra quelli che hanno con la riga molti gruppi di tre lettere in comune: le righe di una foto si riconoscono in meno di 25 ms, più circa 60 la prima volta, per preparare l'indice (su questo Mac).
 
@@ -544,7 +552,7 @@ Regole nate dalle foto di prova, ognuna contro un errore visto:
 
 La fiducia di ogni carta è quella di chi ha letto la riga, ridotta da errori, lettere in più e parti coperte. Si moltiplica per 0,4 se il nome è anche una parola delle regole (Vigilance, Flash), e per 0,6 se la riga comincia in minuscolo: è un pezzo di frase ("topple t"). Da 0,75 in su la carta è già scelta (`SURE`); sotto ha un punto interrogativo, e la sceglie chi guarda la foto.
 
-### 12.3 Prove
+### 12.4 Prove
 
 I test usano una foto disegnata dal test stesso (`tests/phase/table.ts`): un tavolo grande come una foto del telefono, con carte dritte, storte e una capovolta, tipi e regole al loro posto. Il lettore vero vi trova tutte le carte e, tra le incerte, solo Vigilance, scritta nelle regole di Serra Angel. Lettura in 2,9 secondi su questo Mac.
 
@@ -556,7 +564,7 @@ Le foto vere, cercate online, sono servite a regolare il riconoscimento e non so
 
 Nell'app, su questo Mac, una foto si legge in 2-5 secondi; su un telefono non è stato ancora misurato.
 
-### 12.4 Limiti
+### 12.5 Limiti
 
 - Si riconoscono solo i nomi inglesi: il catalogo di phase.rs non ha quelli stampati in altre lingue. Le carte in italiano non si trovano.
 - I token non sono nel catalogo (sezione 7): le loro righe non diventano carte.
@@ -583,6 +591,6 @@ Nell'app, su questo Mac, una foto si legge in 2-5 secondi; su un telefono non è
 
 **Milestone 5** (fatta in anticipo, da provare su un telefono vero)
 
-- Misurare tempi e memoria della lettura sul telefono. Se è troppo lenta, cercare le righe a 2560 pixel invece di 3200 (sezione 12.1); se legge male, provare il modello small.
+- Misurare tempi e memoria della lettura sul telefono. Se è troppo lenta, cercare le righe a 2560 pixel invece di 3200 (sezione 12.2); se legge male, provare il modello small.
 - Per le carte in italiano servirebbero i nomi stampati nelle altre lingue, che i dati di phase.rs non hanno: andrebbero presi da Scryfall, che li ha per ogni stampa.
 - Per i token servirebbe il catalogo del motore (sezione 7).

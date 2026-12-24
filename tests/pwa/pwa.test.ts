@@ -54,8 +54,9 @@ async function play(page: Page): Promise<void> {
 
 /** Le carte trovate in una foto, dopo averla letta con il lettore vero. */
 async function read(page: Page, photo: Buffer): Promise<string[]> {
-  const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Da una foto" }).tap();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Dalla galleria" }).tap();
   await (await chooser).setFiles({ name: "tavolo.jpg", mimeType: "image/jpeg", buffer: photo });
   const found = page.getByRole("list", { name: "Carte trovate nella foto" });
   await found.waitFor({ timeout: 60_000 });
