@@ -164,6 +164,21 @@ Il componente CardPool della Milestone 2 deve accettare in ingresso un array tip
 In futuro, il modulo fotocamera/OCR dovrà soltanto popolare questo stesso CardPool, lasciando invariato tutto il resto dell'app.
 
 Esito provvisorio, 24/12/2026: fatta in anticipo, su richiesta. Il pulsante "Da una foto" mette nel pool le carte riconosciute in una foto, come CardCandidate[], dopo che chi guarda la foto le ha controllate: il resto dell'app non cambia. Il testo lo legge PaddleOCR nel browser, senza server: la foto non lascia il telefono e, dopo la prima, la lettura funziona anche senza rete. Si riconoscono solo i nomi inglesi. Provata su foto di partite cercate online e su un tavolo disegnato dai test (sezione 12 di ARCHITECTURE_NOTES.md); mancano tempi e memoria su un telefono vero (INSTALL.md, sezione 4).
+
+Milestone 6 (In corso): App Android nativa con ML Kit
+
+Studio, misure e struttura sono nella sezione 14 di ARCHITECTURE_NOTES.md. L'app è un progetto Kotlin che contiene tutto (interfaccia, motore, carte), con fotocamera e lettura delle foto native. Builder e tavolo di phase.rs restano quelli di oggi, in una WebView, e il motore resta in WASM: è lo stesso codice, e npm run update:phase non cambia. La PWA non serve più se l'app nativa funziona (deciso dall'utente il 24/12/2026): si toglie nel passo 6.6, non prima.
+
+Ogni passo si prova sul telefono prima di cominciare il successivo.
+
+[ ] 6.1 Prova di ML Kit. Fatta il 24/12/2026 su un Galaxy S23: su tre foto dei tavoli dell'utente trova 4 carte su 4, 4 su 4 e 5 su 14 (PaddleOCR 4, 4 e 1). La terza è un tavolo intero a 1600x1200 pixel, dove i titoli sono troppo piccoli per entrambi. Manca lo stesso tavolo fotografato con l'app, che scatta a 4080x3060.
+[x] 6.2 Guscio: cartella android/, una sola schermata orizzontale con la WebView e un server HTTP dentro l'app. Dalla seconda partita il tavolo si apre in 3 secondi con un picco di 0,51-0,54 GB; la prima dopo un'installazione ne chiede 7 e arriva a 1,4 GB. Resta da capire la CPU a partita ferma, più alta che in Samsung Internet.
+[x] 6.3 Fotocamera: CameraX e ML Kit dietro la porta CardCamera. Alla WebView arrivano solo le righe lette, mai la foto. L'elenco da controllare non cambia; il riconoscimento dei nomi ora scarta i pezzi di righe più lunghe.
+[ ] 6.4 Build: APK firmato prodotto da GitHub Actions, installabile con adb.
+[ ] 6.5 Facoltativo, solo se le misure lo giustificano: motore Rust compilato per Android al posto del WASM (sezione 14.3 di ARCHITECTURE_NOTES.md).
+[ ] 6.6 Togliere la PWA, quando l'app nativa avrà superato il criterio di accettazione: service worker, pacchetti, npm run phone, PaddleOCR e i suoi modelli. Resta npm run dev, che serve a sviluppare.
+
+Criterio di accettazione: sul Galaxy S23, con il computer spento e in modalità aereo, l'app installata da zero compone un board con una foto, avvia la partita e risolve lo stack dello scenario della Milestone 3. Sulle stesse foto trova almeno le carte che trova PaddleOCR, in meno tempo (oggi 6,2-6,8 secondi). Dopo un aggiornamento dell'app il board salvato c'è ancora.
 3. Regole Operative per l'Agente AI
 Un passo alla volta: Completa una Milestone e verifica i criteri di accettazione prima di passare alla successiva.
 Testabile subito: Mantieni sempre uno script di avvio locale (npm run dev) funzionante senza backend esterni.

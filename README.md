@@ -21,6 +21,7 @@ I passi completi per un nuovo computer, la prova da un telefono e i problemi pi�
 | Comando | Cosa fa |
 |---|---|
 | `npm run dev` | Avvia l'app in locale |
+| `npm run android` | Costruisce l'app Android nativa e la installa sul telefono collegato: istruzioni in [INSTALL.md](INSTALL.md) |
 | `npm run phone` | Porta la build dell'app sul telefono, in https, per installarla: istruzioni in [INSTALL.md](INSTALL.md) |
 | `npm test` | Esegue tutti i test: un paio di minuti |
 | `npm run test:app` | Esegue solo quelli della nostra app, nel dominio e nel browser: una ventina di secondi |
@@ -51,8 +52,10 @@ La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simula
 - `src/adapters/storage`: salva il board nel browser.
 - `src/adapters/pwa`: registra il service worker e dice se l'app è già tutta sul dispositivo.
 - `src/adapters/ocr`: legge il testo delle foto con PaddleOCR, nel browser. I modelli sono in `models`; `scripts/ocr/models.ts` li riscarica.
+- `src/adapters/android`: la fotocamera dell'app Android, quando la pagina gira lì dentro.
 - `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
 - `src/main.tsx`: collega gli adapter alla UI.
+- `android`: l'app Android nativa, in Kotlin: una WebView con i file di `dist`, il server che glieli dà, la fotocamera e ML Kit.
 - `scripts/phase`: aggiornamento di phase.rs ed elenco delle carte.
 - `static`, `scripts/pwa`: manifest, icone e service worker dell'app installabile. Stanno fuori da `public`, che è la build di phase.rs.
 - `vendor/phase`: phase.rs, da non modificare a mano.
