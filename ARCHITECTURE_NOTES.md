@@ -562,7 +562,16 @@ Le foto vere, cercate online, sono servite a regolare il riconoscimento e non so
 - 10 sotto, di cui 3 giuste (un nome coperto, uno letto a metà, uno con due errori) e 7 sbagliate: parole delle regole e pezzi di frasi;
 - molte carte non trovate: quasi tutte le foto di Flickr sono larghe 1024 pixel, e i nomi vi sono alti pochi pixel. Nella foto del Commander battlefield, 2254x2639, si trovano due delle otto terre messe a ventaglio, Ardbert e, incerta, Y'shtola; non i token, che nel catalogo non ci sono.
 
-Nell'app, su questo Mac, una foto si legge in 2-5 secondi; su un telefono non è stato ancora misurato.
+Nell'app, su questo Mac, una foto si legge in 2-5 secondi. Sull'S23 (24/12/2026), con la foto del tavolo dei test (4032x3024, 25 righe) e la stessa lettura dell'app in un worker della sua scheda:
+
+| Parte | Tempo |
+|---|---|
+| Caricare i modelli dalla cache | 0,25 s |
+| Preparare il lettore (motore WebAssembly e sessioni) | 1,05 s |
+| Cercare le righe, a 3200 pixel | 4,3-4,9 s |
+| Leggerle e raddrizzarle | 1,1 s |
+
+Quasi tutto il tempo è la ricerca delle righe, che cresce col quadrato del lato. La GPU, con WebGPU, non si può usare: Samsung Internet 31 la offre (Adreno 740, anche `shader-f16`), ma con onnxruntime 1.31.1 il modello delle righe si ferma ("Invalid ShaderModule Conv2dMM", con entrambe le disposizioni dei dati), con 1.22.0 gira in 2,7 s ma non trova nessuna riga, con 1.20.1 ne trova una. Le leve rimaste: più thread (servono COOP e COEP, sezione 12), il lettore tenuto pronto tra una foto e l'altra (1,3 s in meno dalla seconda), un lato più piccolo per la ricerca delle righe (a 2560 pixel circa il 36% in meno, ma si perdono titoli piccoli).
 
 ### 12.5 Limiti
 
@@ -591,6 +600,6 @@ Nell'app, su questo Mac, una foto si legge in 2-5 secondi; su un telefono non è
 
 **Milestone 5** (fatta in anticipo, da provare su un telefono vero)
 
-- Misurare tempi e memoria della lettura sul telefono. Se è troppo lenta, cercare le righe a 2560 pixel invece di 3200 (sezione 12.2); se legge male, provare il modello small.
+- Misurata la lettura sul telefono (sezione 12.4): da accorciare con più thread o con il lettore tenuto pronto; la GPU sull'S23 oggi dà errori. Se legge male, provare il modello small.
 - Per le carte in italiano servirebbero i nomi stampati nelle altre lingue, che i dati di phase.rs non hanno: andrebbero presi da Scryfall, che li ha per ogni stampa.
 - Per i token servirebbe il catalogo del motore (sezione 7).
