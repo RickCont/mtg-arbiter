@@ -30,7 +30,7 @@ const boundary = (files, ...names) => ({
 });
 
 export default defineConfig(
-  globalIgnores(["dist", ".phase", "vendor"]),
+  globalIgnores(["dist", ".phase", "vendor", "android"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   { rules: { "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }] } },

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Il pulsante della pagina (src/ui/style.css): il colore di fondo lo dà backgroundTint. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40FFFFFF">
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="#FFFFFF" />
+      <corners android:radius="8dp" />
+    </shape>
+  </item>
+</ripple>

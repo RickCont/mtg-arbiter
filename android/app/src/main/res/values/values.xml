@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Stack Analyzer</string>
+  <string name="shoot">Scatta</string>
+  <string name="gallery">Dalla galleria</string>
+  <string name="close">Chiudi</string>
+  <string name="cancel">Annulla</string>
+  <string name="reading">Cerco i nomi delle carte.</string>
+  <string name="photo">Foto da leggere</string>
+  <string name="no_permission">La fotocamera non ha il permesso: lo si dà dalle impostazioni di Android. Intanto si può scegliere una foto dalla galleria.</string>
+  <string name="no_camera">La fotocamera non si apre: si può scegliere una foto dalla galleria.</string>
+  <string name="unreadable">La foto non si legge: provare con un\'altra.</string>
+  <string name="port_busy">Un\'altra app occupa la porta %1$d, che serve a questa. Chiuderla, poi riaprire Stack Analyzer.</string>
+
+  <!-- Gli stessi colori di src/ui/style.css. -->
+  <color name="background">#0A0F1B</color>
+  <color name="primary">#F59E0B</color>
+  <color name="control">#1D222D</color>
+  <color name="text">#F1F5F9</color>
+
+  <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/background</item>
+    <item name="android:colorAccent">@color/primary</item>
+  </style>
+  <style name="Command" parent="@android:style/Widget.Material.Button">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">56dp</item>
+    <item name="android:background">@drawable/button</item>
+    <item name="android:backgroundTint">@color/control</item>
+    <item name="android:stateListAnimator">@null</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textColor">@color/text</item>
+    <item name="android:textSize">16sp</item>
+  </style>
+</resources>
