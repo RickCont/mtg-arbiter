@@ -9,7 +9,7 @@ import { phaseSimulatorView } from "../../src/adapters/phase/phaseSimulatorView.
 import { engineVersion } from "../../src/adapters/phase/version.ts";
 import { localBoardRepository } from "../../src/adapters/storage/localBoardRepository.ts";
 import { App } from "../../src/ui/App.tsx";
-import { control, fakeLoader, fakeReader, fakeSimulator } from "./fakeSimulation.ts";
+import { control, fakeLoader, fakeOffline, fakeReader, fakeSimulator } from "./fakeSimulation.ts";
 
 const exposed = {
   control,
@@ -28,6 +28,6 @@ Object.assign(window, exposed);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()} reader={fakeReader}
-      loader={fakeLoader} simulator={fakeSimulator} />
+      loader={fakeLoader} simulator={fakeSimulator} offline={fakeOffline} />
   </StrictMode>,
 );

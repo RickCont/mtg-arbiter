@@ -49,6 +49,7 @@ La build contiene anche alcuni file nostri: quelli in `src/adapters/phase/simula
 - `src/ports`: interfacce di cui l'app ha bisogno.
 - `src/adapters/phase`: unica cartella che può importare da phase.rs.
 - `src/adapters/storage`: salva il board nel browser.
+- `src/adapters/pwa`: registra il service worker e dice se l'app è già tutta sul dispositivo.
 - `src/adapters/ocr`: legge il testo delle foto con PaddleOCR, nel browser. I modelli sono in `models`; `scripts/ocr/models.ts` li riscarica.
 - `src/ui`: interfaccia. Usa dominio e porte, mai gli adapter.
 - `src/main.tsx`: collega gli adapter alla UI.

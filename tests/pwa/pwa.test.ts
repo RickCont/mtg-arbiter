@@ -1,5 +1,6 @@
-// Milestone 4: la build dell'app è una PWA che si installa e che, dopo una partita e una foto, riparte anche senza rete.
-// Prova la build vera, servita da vite preview: npm run dev non registra il service worker.
+// Milestone 4: la build dell'app è una PWA che si installa e che, appena installata, funziona senza il computer che la
+// serve: gioca con carte mai usate e legge foto. Prova la build vera, servita da vite preview: npm run dev non registra
+// il service worker.
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -7,6 +8,8 @@ import path from "node:path";
 import { type BrowserContext, chromium, type Page } from "playwright-core";
 import { build, preview, type PreviewServer } from "vite";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { localBoardRepository } from "../../src/adapters/storage/localBoardRepository.ts";
+import { boardOf } from "../phase/boards.ts";
 import { tablePhoto } from "../phase/table.ts";
 import { PHONE, press } from "../ui/builderPage.ts";
 
@@ -61,10 +64,20 @@ async function read(page: Page, photo: Buffer): Promise<string[]> {
   return names;
 }
 
-test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita e una foto gioca e legge foto anche senza rete o senza server", async () => {
+// Carte che nessuna partita ha mai usato prima, su questo profilo: Gisela porta con sé Bruna e Brisela.
+const BOARD = boardOf([
+  ["Krenko, Mob Boss", 0, "command", { commander: true }],
+  ["Atraxa, Praetors' Voice", 1, "command", { commander: true }],
+  ["Sol Ring", 0, "battlefield"],
+  ["Gisela, the Broken Blade", 1, "battlefield"],
+], { count: 2 });
+
+test("Si installa come app a tutto schermo e in orizzontale e, appena installata, gioca e legge foto senza il computer", async () => {
   const page = context.pages()[0] ?? (await context.newPage());
   page.setDefaultTimeout(10_000);
   const url = server.resolvedUrls!.local[0]!;
+  const save = (key: string, value: string) => page.addInitScript(([k, v]) => { localStorage[k!] ??= v; }, [key, value]);
+  localBoardRepository({ getItem: () => null, setItem: save }).save(BOARD);
   await page.goto(url);
   await ready(page);
 
@@ -74,22 +87,26 @@ test("Si installa come app a tutto schermo e in orizzontale, e dopo una partita 
   expect(errors).toEqual([]);
   expect(JSON.parse(data!)).toMatchObject({ display: "standalone", orientation: "landscape", start_url: "/" });
 
-  // Il service worker si attiva alla prima visita e da quella dopo controlla la pagina.
+  // Alla prima visita il service worker scarica tutto, e solo allora si attiva.
+  const note = page.locator("footer .offline");
+  await expect.poll(() => note.textContent(), { timeout: 120_000 }).toBe("Funziona anche senza il computer");
   expect(await page.evaluate(() => navigator.serviceWorker.ready.then(({ active }) => active?.state))).toBe("activated");
-  await page.reload();
-  await ready(page);
-  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${url}sw.js`);
-  await play(page); // scarica la build di phase.rs, che il service worker tiene
-  const photo = await tablePhoto(page, [{ name: "Sol Ring", type: "Artifact", rules: ["{T}: Add {C}{C}."], x: 2016, y: 1512, angle: 0 }]);
-  expect(await read(page, photo)).toEqual(["Sol Ring"]); // e il lettore delle foto
+  const cached: Record<string, string[]> = await page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (name) =>
+    [name.split("-")[0], (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname)] as const))));
+  expect(cached.cards!.filter((file) => file.endsWith(".jsonz"))).toHaveLength(4097); // tutti i file delle carte
+  expect(cached.phase).toContain("/phase/engine/engine_wasm_bg.wasm");
+  expect(cached.app!.some((file) => file.endsWith(".onnx"))).toBe(true); // il lettore delle foto
+  expect(cached.phase!.filter((file) => /card-data\.json|scryfall-data\.json|draft_wasm|\/music\//.test(file))).toEqual([]);
 
   // Senza server: è come essere senza rete, per la pagina e per il service worker.
   await server.close();
   await expect(fetch(url)).rejects.toThrow();
   await page.reload();
   await ready(page);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${url}sw.js`);
   await expect(page.getByText("Elenco delle carte non disponibile").isVisible()).resolves.toBe(false);
   await play(page);
+  const photo = await tablePhoto(page, [{ name: "Sol Ring", type: "Artifact", rules: ["{T}: Add {C}{C}."], x: 2016, y: 1512, angle: 0 }]);
   expect(await read(page, photo)).toEqual(["Sol Ring"]);
 
   // Con npm run phone fermo e il telefono in rete, l'indirizzo del tunnel risponde ancora: con una pagina d'errore.

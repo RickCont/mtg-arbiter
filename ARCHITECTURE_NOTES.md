@@ -315,11 +315,11 @@ Cosa pesa adesso:
 | Contenuto | File | Compresso | Note |
 |---|---|---|---|
 | Motore WASM (`engine_wasm_bg.wasm`) | 58 MB | 13,8 MB | 50 MB sono codice. Ogni istanza, una nel worker della costruzione e una in quello della partita, porta la pagina a circa 0,8 GB in più: è il motore a pesare, non più le carte |
-| Carte della partita (`card-shards/`) | 2,6 MB per 48 carte | | i file intorno alle carte in gioco, tenuti dal service worker per le partite seguenti |
+| Dati di tutte le carte (`card-shards/`) | 136 MB | 24,5 MB | il telefono li tiene tutti, compressi; a una partita, per 48 carte, ne servono 2,6 MB (sezione 6.8) |
 | Indice per la ricerca (`cards.json`) | 2,7 MB | | |
 | Regole e immagini di tutte le carte | 142 MB | 13,5 MB | non si scaricano più |
 
-Sul telefono una prima partita scarica e tiene circa 80 MB (il motore e il resto della UI di phase.rs, la musica, l'indice, i file delle carte), contro i circa 250 MB di prima. Dopo una partita e qualche immagine l'app occupa circa 100 MB.
+Sul telefono una prima partita scaricava e teneva circa 80 MB (il motore e il resto della UI di phase.rs, la musica, l'indice, i file delle carte), contro i circa 250 MB di prima. Ora l'app scarica tutto all'installazione (sezione 11): circa 74 MB, e 136 MB sul telefono. La RAM non cambia: i file stanno nella memoria del telefono, e il motore riceve sempre solo le carte della partita.
 
 **Sul telefono.** Galaxy S23 (Snapdragon 8 Gen 2, 8 GB, 1,6 GB disponibili all'inizio della prova), Samsung Internet 31, app installata e servita da `npm run phone`, stesso board; misure di `npm run phone:profile` ([PROFILING.md](PROFILING.md)). La memoria è quella del processo dell'app, al picco.
 
@@ -349,7 +349,9 @@ Gli effetti al minimo fermano solo lo sfondo 3D. La richiesta di meno animazioni
 
 `card-data.json` (102 MB) e `scryfall-data.json` (40 MB) contengono tutte le carte di Magic. Il motore e la UI di phase.rs li leggerebbero interi a ogni partita: è la parte più grande dello spazio sul telefono e del picco di memoria (sezione 6.7). Ricevono invece solo le carte della partita.
 
-**Divisione.** All'avvio di Vite, come per l'indice della sezione 7, `scripts/phase/card-shards.ts` divide i due file in `public/card-shards/`: un file per le prime tre cifre dell'oracle id, 4096 in tutto, di circa 33 KB. In poco più di un secondo. Per ogni oracle id un file contiene:
+**Divisione.** All'avvio di Vite, come per l'indice della sezione 7, `scripts/phase/card-shards.ts` divide i due file in `public/card-shards/`: un file per le prime tre cifre dell'oracle id, 4096 in tutto (anche quelli di nessuna carta, vuoti), di circa 33 KB e 6 KB compressi con gzip. Gli stessi file stanno, uno dopo l'altro, in 16 pacchetti di circa 1,5 MB, uno per la prima cifra, che il service worker scarica all'installazione dell'app (sezione 11); `packs.json` dice dove sta ciascuno. In circa tre secondi.
+
+I file hanno estensione `.jsonz`, non `.json.gz`: Vite, come altri server, darebbe un `.gz` come JSON con `Content-Encoding: gzip`, e il browser lo decomprimerebbe da solo. Il worker li decomprime con `DecompressionStream`, solo quelli della partita. Per ogni oracle id un file contiene:
 
 - tutte le voci di `card-data.json` con quell'oracle id: le facce, comprese quelle che il motore tiene sotto chiavi nascoste (`nome [oracle id]`, per esempio le metà di un meld);
 - tutte le voci di `scryfall-data.json` della carta, con le loro chiavi (oracle id, nome, nome della prima faccia);
@@ -367,7 +369,6 @@ Di ogni carta si tolgono le legalità degli altri formati e `metadata.source_pri
 
 Limiti:
 
-- una carta mai usata richiede la rete, per scaricarne il file; il service worker conserva quelli già scaricati;
 - "scegli il nome di una carta" senza un elenco stampato (Pithing Needle, Meddling Mage) propone solo le carte caricate: il motore ricava i nomi dal database (`state.all_card_names`, `crates/engine/src/game/printed_cards.rs:1937`).
 
 ### 6.9 Animazioni e musica
@@ -490,13 +491,18 @@ La cartella `public` di Vite è la build di phase.rs, quindi manifest, icone e s
 | Cosa | Dove | Come |
 |---|---|---|
 | Pagine (`/`, `/phase/index.html`) | Rete, poi cache | Sempre l'ultima versione quando c'è rete. Senza rete, o se al posto del server risponde un errore (5xx), l'ultima scaricata; un indirizzo mai visto, come `/game/...` di una partita ricaricata, è la nostra app, come sul server |
-| File dell'app (JS, CSS, icone) | Cache `app-<impronta>` | Scaricati all'installazione del service worker, tranne quelli sopra 1 MB, che si tengono quando servono |
-| Build di phase.rs (`/phase/`, `/audio/`, `/cards.json`, `/card-shards/`) | Cache `phase-<build>` | Si tengono man mano che servono: dei dati delle carte, solo i file di quelle usate. Cambiando build si scaricano di nuovo |
-| Immagini delle carte (Scryfall), audio a pezzi | Nessuna | Ci pensa la cache del browser |
+| File dell'app (JS, CSS, icone, lettore delle foto) | Cache `app-<impronta>` | Tutti, all'installazione. Quelli con l'impronta nel nome (`/assets/`) si copiano dalla build precedente, se c'erano |
+| Build di phase.rs (`/phase/`, effetti sonori, logo) | Cache `phase-<build>` | All'installazione, tranne i dati completi delle carte, il draft (18 MB) e la musica (41 MB). Cambiando build si scaricano di nuovo |
+| Carte (`/cards.json`, `/card-shards/`) | Cache `cards-<impronta>` | All'installazione, i 16 pacchetti, divisi nei 4097 file e tenuti compressi. L'impronta è quella dei file preparati sul computer, che possono cambiare senza che cambi la build di phase.rs |
+| Immagini delle carte (Scryfall), musica a pezzi | Nessuna | Ci pensa la cache del browser |
+
+L'installazione del service worker finisce solo quando ha tutto: circa 136 MB, 74 trasferiti con la compressione di Cloudflare. Se si interrompe, quello che è arrivato resta, e alla prossima apertura con il computer acceso riprende dal resto. Mentre scarica dice alle pagine a che punto è, e il Builder lo mostra sotto l'elenco delle carte (`src/adapters/pwa/serviceWorkerCopy.ts`, `src/ui/OfflineNote.tsx`): "Funziona anche senza il computer" quando ha finito. La pagina chiede al browser di non togliere i dati del sito quando manca spazio (`navigator.storage.persist`).
+
+Vite risponde con `Vary: Origin`, e la pagina chiede script e CSS con `Origin`, che il service worker non manda quando scarica: le ricerche nella cache ignorano `Vary`, altrimenti non troverebbero i file scaricati all'installazione.
 
 All'attivazione il service worker cancella le cache delle altre build. phase.rs ha un suo service worker, che la nostra build toglie (sezione 6.1): due service worker sullo stesso sito si contenderebbero le pagine.
 
-Il service worker si registra solo nella build: `npm run dev` non lo usa, e i test del browser girano lì. `tests/pwa/pwa.test.ts` prova la build vera con `vite preview`: Chrome la considera installabile (`Page.getInstallabilityErrors`, in un profilo normale: in incognito non installa niente) e, dopo una partita, ne avvia un'altra a server spento. Anche quando al posto del server risponde una pagina d'errore: è ciò che fa l'indirizzo di `npm run phone` a comando fermo, con lo stato 530 di Cloudflare. Dentro Vitest `NODE_ENV` vale `test`, e la build non sarebbe di produzione: il test lo imposta a `production` per la durata della build.
+Il service worker si registra solo nella build: `npm run dev` non lo usa, e i test del browser girano lì. `tests/pwa/pwa.test.ts` prova la build vera con `vite preview`: Chrome la considera installabile (`Page.getInstallabilityErrors`, in un profilo normale: in incognito non installa niente) e, appena installata, senza aver mai giocato, a server spento gioca un board di carte mai usate e legge una foto. Anche quando al posto del server risponde una pagina d'errore: è ciò che fa l'indirizzo di `npm run phone` a comando fermo, con lo stato 530 di Cloudflare. Dentro Vitest `NODE_ENV` vale `test`, e la build non sarebbe di produzione: il test lo imposta a `production` per la durata della build.
 
 Installare la PWA e usare il service worker richiedono https, o `localhost`. Dal telefono, sulla rete di casa, l'app è in http: si usa, ma non si installa. `npm run phone` costruisce l'app, la serve con `vite preview` e la pubblica con un tunnel temporaneo di Cloudflare (`cloudflared tunnel --url`), che dà un indirizzo https a caso. Mai il server di sviluppo: chiunque avesse l'indirizzo leggerebbe i file del computer. Provato con Chrome nelle dimensioni di un telefono: installabile, service worker attivo, prima partita pronta in 35 secondi, con `card-data.json` compresso da Cloudflare (da 97 a 16 MB). Ogni avvio dà un indirizzo nuovo, quindi per il telefono un'altra app, con un altro board salvato.
 
@@ -516,7 +522,7 @@ La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/
 | Riconoscimento dei nomi | `src/domain/cardRecognition.ts` | Dalle righe alle carte (`CardCandidate[]`), con `CardCatalog.recognize` |
 | UI | `src/ui/PhotoScan.tsx` | Lettura con avanzamento e Annulla, poi l'elenco da controllare |
 
-Alla prima foto si scaricano modelli e motore WebAssembly (14,8 MB): circa 22 MB, che il service worker conserva come gli altri file dell'app. `tests/pwa/pwa.test.ts` legge una foto anche a server spento. onnxruntime gira su un solo thread: per usarne di più servirebbe l'isolamento cross-origin (intestazioni COOP e COEP), da provare con tutto ciò che la pagina carica da altri siti, come le immagini delle carte da Scryfall.
+Modelli e motore WebAssembly (14,8 MB), circa 22 MB, il service worker li scarica all'installazione con gli altri file dell'app. `tests/pwa/pwa.test.ts` legge una foto anche a server spento. onnxruntime gira su un solo thread: per usarne di più servirebbe l'isolamento cross-origin (intestazioni COOP e COEP), da provare con tutto ciò che la pagina carica da altri siti, come le immagini delle carte da Scryfall.
 
 ### 12.1 Leggere
 

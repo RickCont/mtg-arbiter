@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { assembleGameCards, type CardGroup, gameCards, type Shard, splitCards } from "../src/adapters/phase/cardShards.ts";
+import { packShards } from "../scripts/phase/card-shards.ts";
+import { allShards, assembleGameCards, type CardGroup, COMMON, gameCards, type Shard, shardOf, splitCards } from "../src/adapters/phase/cardShards.ts";
 
 // Oracle id finti, ma con le prime tre cifre che scelgono il file.
 const MELD = "aaa00000-0000-0000-0000-000000000001";
@@ -78,4 +79,21 @@ test("legge i file che servono, ognuno una volta", async () => {
   const result = await gameCards([MELD, PARTNER], async (file) => { read.push(file); return files.get(file); });
   expect(Object.keys(JSON.parse(result.cards))).toHaveLength(5);
   expect(read.sort()).toEqual(["aaa", "bbb", "ccc", "common"]);
+});
+
+test("i pacchetti mettono insieme i file con la stessa prima lettera, e dicono dove sta ciascuno", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const { packs, contents } = packShards(new Map([["c01", bytes("uno")], ["0ff", bytes("due")], [COMMON, bytes("comune")], ["000", bytes("tre")]]));
+  expect(packs).toEqual([
+    { file: "pack-0.bin", size: 6, shards: [["000", 0, 3], ["0ff", 3, 3]] },
+    { file: "pack-c.bin", size: 9, shards: [["c01", 0, 3], [COMMON, 3, 6]] },
+  ]);
+  expect(contents.get("pack-c.bin")!.toString()).toBe("unocomune");
+});
+
+test("ogni file possibile ha un nome, anche quelli di nessuna carta", () => {
+  const names = allShards();
+  expect(names).toHaveLength(4096);
+  expect([names[0], names[4095]]).toEqual(["000", "fff"]);
+  expect(names.includes(shardOf(MELD))).toBe(true);
 });

@@ -49,6 +49,6 @@ export default defineConfig(
   {
     // Il service worker; __BUILD__ lo sostituisce scripts/pwa/plugin.ts.
     files: ["static/sw.js"],
-    languageOptions: { globals: { self: "readonly", caches: "readonly", location: "readonly", fetch: "readonly", URL: "readonly", __BUILD__: "readonly" } },
+    languageOptions: { globals: { self: "readonly", caches: "readonly", location: "readonly", fetch: "readonly", URL: "readonly", Response: "readonly", __BUILD__: "readonly" } },
   },
 );

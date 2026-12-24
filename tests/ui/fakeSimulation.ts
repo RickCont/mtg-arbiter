@@ -2,6 +2,7 @@
 // contratti degli adapter veri: li controlla tests/phase/ports.test.ts.
 import { type BoardState, isCommander, ZONES } from "../../src/domain/board.ts";
 import type { TextLine } from "../../src/domain/cardRecognition.ts";
+import type { OfflineCopy, OfflineState } from "../../src/ports/OfflineCopy.ts";
 import type { PhotoReader } from "../../src/ports/PhotoReader.ts";
 import { type ScenarioLoader, ScenarioError } from "../../src/ports/ScenarioLoader.ts";
 import type { SimulatorView } from "../../src/ports/SimulatorView.ts";
@@ -14,7 +15,18 @@ export const control: {
   failure?: string;
   /** Le righe che il lettore finto trova in qualunque foto. */
   lines: TextLine[];
-} = { gate: Promise.resolve(), lines: [] };
+  /** Dice alla copia finta sul dispositivo a che punto è. */
+  offline: (state: OfflineState) => void;
+} = { gate: Promise.resolve(), lines: [], offline: (state) => { for (const listener of offlineListeners) listener(state); } };
+
+const offlineListeners = new Set<(state: OfflineState) => void>();
+/** La copia dell'app sul dispositivo: non sa niente finché un test non usa control.offline. */
+export const fakeOffline: OfflineCopy = {
+  watch(listener) {
+    offlineListeners.add(listener);
+    return () => offlineListeners.delete(listener);
+  },
+};
 
 /** Legge in ogni foto le righe di control.lines. */
 export const fakeReader: PhotoReader = {

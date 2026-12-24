@@ -3,6 +3,7 @@ import { newBoard } from "../domain/board.ts";
 import type { EngineVersion } from "../domain/engineVersion.ts";
 import type { BoardRepository } from "../ports/BoardRepository.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
+import type { OfflineCopy } from "../ports/OfflineCopy.ts";
 import type { PhotoReader } from "../ports/PhotoReader.ts";
 import type { Scenario, ScenarioLoader } from "../ports/ScenarioLoader.ts";
 import type { SimulatorView } from "../ports/SimulatorView.ts";
@@ -21,11 +22,13 @@ interface Props {
   reader: PhotoReader;
   loader: ScenarioLoader;
   simulator: SimulatorView;
+  /** Manca dove l'app non si scarica sul dispositivo, come con npm run dev. */
+  offline?: OfflineCopy;
 }
 
 type Simulation = { starting: AbortController } | { error: unknown } | { scenario: Scenario };
 
-export function App({ engineVersion, boards, catalog: loading, reader, loader, simulator }: Props) {
+export function App({ engineVersion, boards, catalog: loading, reader, loader, simulator, offline }: Props) {
   const [board, setBoard] = useState(() => boards.load() ?? newBoard());
   const [catalog, setCatalog] = useState<CardCatalog>();
   const [catalogFailed, setCatalogFailed] = useState(false);
@@ -45,7 +48,7 @@ export function App({ engineVersion, boards, catalog: loading, reader, loader, s
   const scenario = simulation && "scenario" in simulation ? simulation.scenario : undefined;
   return (
     <main>
-      <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} reader={reader} engineVersion={engineVersion}
+      <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} reader={reader} engineVersion={engineVersion} offline={offline}
         hidden={scenario !== undefined} onChange={setBoard} onStart={start} />
       {simulation && "starting" in simulation && <Starting onCancel={() => { simulation.starting.abort(); edit(); }} />}
       {simulation && "error" in simulation && <StartError board={board} error={simulation.error} onClose={edit} />}

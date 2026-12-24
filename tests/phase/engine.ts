@@ -2,8 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { activeBuildDir } from "../../scripts/phase/build-dir.ts";
-import { assembleGameCards, type GameCards, SHARDS_DIR } from "../../src/adapters/phase/cardShards.ts";
+import { assembleGameCards, type GameCards, SHARDS_DIR, shardFile } from "../../src/adapters/phase/cardShards.ts";
 import { buildScenario } from "../../src/adapters/phase/scenarioBuilder.ts";
 import { planScenario } from "../../src/adapters/phase/scenarioPlan.ts";
 import { repairState } from "../../src/adapters/phase/simulator/stateJson.ts";
@@ -32,8 +33,8 @@ export function cardsFor(oracleIds: readonly string[]): GameCards {
     const result = assembleGameCards(oracleIds, files);
     if (!("missing" in result)) return result;
     for (const file of result.missing) {
-      const shard = path.join(BUILD, "public", SHARDS_DIR, `${file}.json`);
-      files.set(file, existsSync(shard) ? readJson(shard) : {}); // come il 404 per il worker
+      const shard = path.join(BUILD, "public", SHARDS_DIR, shardFile(file));
+      files.set(file, existsSync(shard) ? JSON.parse(gunzipSync(readFileSync(shard)).toString()) : {}); // come il 404 per il worker
     }
   }
 }

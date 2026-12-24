@@ -182,6 +182,14 @@ option {
   font-size: 11px;
 }
 
+.builder aside footer .offline {
+  margin: 0 0 2px;
+}
+
+.builder aside footer .offline[data-stage="failed"] {
+  color: var(--danger);
+}
+
 .results,
 .pool {
   display: grid;

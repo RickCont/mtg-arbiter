@@ -15,12 +15,31 @@ export interface CardGroup {
 /** Un file: i gruppi delle carte il cui oracle id comincia allo stesso modo. Se nessuna carta ne ha uno così, il file manca. */
 export type Shard = Readonly<Record<string, CardGroup>>;
 
-/** Quante cifre dell'oracle id scelgono il file: 4096 file, di circa 25 KB l'uno. */
+/** Quante cifre dell'oracle id scelgono il file: 4096 file, di circa 33 KB l'uno, 6 KB compressi. */
 const PREFIX = 3;
 export const shardOf = (oracleId: string): string => oracleId.slice(0, PREFIX);
+/** I nomi di tutti i file possibili, anche quelli di nessuna carta: così ogni file che si chiede esiste. */
+export const allShards = (): string[] => Array.from({ length: 16 ** PREFIX }, (_, i) => i.toString(16).padStart(PREFIX, "0"));
 /** I file, dentro la cartella pubblica della build. Il gruppo comune serve a ogni partita. */
 export const SHARDS_DIR = "card-shards";
 export const COMMON = "common";
+/**
+ * Il file con quel nome: JSON compresso con gzip, e compresso resta anche nella cache del telefono. Non .gz: i server,
+ * Vite compreso, lo darebbero come JSON con Content-Encoding gzip, e il browser lo decomprimerebbe da solo.
+ */
+export const shardFile = (name: string): string => `${name}.jsonz`;
+
+/**
+ * I file messi uno dopo l'altro in pochi pacchetti, per scaricarli tutti all'installazione dell'app con 16 richieste
+ * invece di 4096. PACKS li elenca.
+ */
+export interface Pack {
+  readonly file: string;
+  readonly size: number;
+  /** Nome di ogni file, posizione e lunghezza nel pacchetto. */
+  readonly shards: readonly (readonly [name: string, offset: number, length: number])[];
+}
+export const PACKS = "packs.json";
 
 /** I dati delle carte di una partita, nella forma dei file completi di phase.rs. */
 export interface GameCards {

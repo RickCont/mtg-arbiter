@@ -2,8 +2,9 @@
 // il modo in cui una carta ne nomina un'altra, lo si scopre prima di adottare la versione nuova.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { type CardGroup, COMMON, type Shard, SHARDS_DIR } from "../../src/adapters/phase/cardShards.ts";
+import { allShards, type CardGroup, COMMON, type Pack, PACKS, type Shard, SHARDS_DIR, shardFile } from "../../src/adapters/phase/cardShards.ts";
 import type { CardRow } from "../../src/adapters/phase/cardIndex.ts";
 import { buildScenario } from "../../src/adapters/phase/scenarioBuilder.ts";
 import { planScenario } from "../../src/adapters/phase/scenarioPlan.ts";
@@ -13,19 +14,32 @@ import { BUILD, cardsFor, type Json, loadAllCards, readJson, SITE, submit, wasm 
 const rows: CardRow[] = readJson(path.join(BUILD, "public/cards.json"));
 const dir = path.join(BUILD, "public", SHARDS_DIR);
 const keysOf = (json: string) => Object.keys(JSON.parse(json));
+const readShard = (name: string): Json => JSON.parse(gunzipSync(readFileSync(path.join(dir, shardFile(name)))).toString());
 
 test("ogni voce dei file completi sta in un file, una volta sola", () => {
-  const groups: CardGroup[] = [readJson(path.join(dir, `${COMMON}.json`))];
-  for (const file of readdirSync(dir).filter((name) => name !== `${COMMON}.json`)) {
-    const shard: Shard = readJson(path.join(dir, file));
-    for (const [oracle, group] of Object.entries(shard)) {
-      expect(oracle.startsWith(file.slice(0, -".json".length))).toBe(true);
+  const groups: CardGroup[] = [readShard(COMMON)];
+  const names = readdirSync(dir).filter((file) => file.endsWith(shardFile(""))).map((file) => file.slice(0, -shardFile("").length));
+  expect(names.sort()).toEqual([...allShards(), COMMON].sort()); // anche quelli di nessuna carta
+  for (const name of names.filter((name) => name !== COMMON)) {
+    for (const [oracle, group] of Object.entries(readShard(name) as Shard)) {
+      expect(oracle.startsWith(name)).toBe(true);
       groups.push(group);
     }
   }
   const count = (part: "cards" | "images") => groups.reduce((sum, group) => sum + Object.keys(group[part]).length, 0);
   expect(count("cards")).toBe(Object.keys(readJson(path.join(SITE, "card-data.json"))).length);
   expect(count("images")).toBe(Object.keys(readJson(path.join(SITE, "scryfall-data.json"))).length);
+});
+
+test("i pacchetti contengono ogni file, uguale a quello da solo", () => {
+  const packs: Pack[] = readJson(path.join(dir, PACKS));
+  const names = packs.flatMap(({ file, size, shards }) => {
+    const bytes = readFileSync(path.join(dir, file));
+    expect(bytes.length).toBe(size);
+    for (const [name, offset, length] of shards) expect(bytes.subarray(offset, offset + length).equals(readFileSync(path.join(dir, shardFile(name))))).toBe(true);
+    return shards.map(([name]) => name);
+  });
+  expect(names.sort()).toEqual([...allShards(), COMMON].sort());
 });
 
 test("ogni carta arriva in partita con tutte quelle che il motore le farebbe portare", () => {
