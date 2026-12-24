@@ -1,74 +1,58 @@
-// Lo scenario di accettazione della Milestone 3, giocato con tocchi veri nella UI di phase.rs dentro
-// un iframe a 844x390. Dalla Milestone 3 lo avvieranno il Builder e SimulatorView, al posto di
-// `scenario` e `openSimulator`.
+// Il criterio di accettazione della Milestone 3, con tocchi veri su uno schermo da 844x390: il board si
+// compone nel Builder, si gioca nella UI di phase.rs e si ritrova intatto. È lo smoke test di npm run update:phase.
 import type { Locator, Page } from "playwright-core";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import version from "../../src/adapters/phase/version.json";
-import { openApp } from "../browser.ts";
-import { create, debug, type Json, startGame, wasm } from "./engine.ts";
+import { PHONE, press, searchField, tabs, useBuilder, zone } from "../ui/builderPage.ts";
+import type { Json } from "./engine.ts";
 
-let app: Awaited<ReturnType<typeof openApp>>;
-beforeAll(async () => { app = await openApp(); });
-afterAll(() => app?.close());
+const openBuilder = useBuilder();
 
-/** P1 ha un istantaneo, P3 un counter, con il mana necessario; due creature in campo. */
-function scenario(players: number) {
-  startGame(players);
-  const ids = {
-    bolt: create("Lightning Bolt", 0, "Hand"),
-    counter: create("Counterspell", 2, "Hand"),
-    giant: create("Hill Giant", 0, "Battlefield"),
-    bears: create("Grizzly Bears", 1, "Battlefield"),
-  };
-  create("Mountain", 0, "Battlefield");
-  create("Island", 2, "Battlefield");
-  create("Island", 2, "Battlefield");
-  for (const id of [ids.giant, ids.bears]) debug("SetSummoningSickness", { object_id: id, sick: false });
-  return { ...ids, json: wasm.export_game_state_json() as string };
+const COMMANDERS = ["Krenko, Mob Boss", "Atraxa, Praetors' Voice", "Talrand, Sky Summoner", "Rhys the Redeemed", "Yuna, Grand Summoner"];
+const [P1, P2, P3] = [0, 1, 2];
+
+/** Sceglie un giocatore e una sua zona, e ci mette le carte cercandole per nome. */
+async function add(page: Page, seat: number, zoneName: string, ...names: string[]): Promise<void> {
+  await tabs(page).nth(seat).tap();
+  const { target, tap } = zone(page, zoneName);
+  if ((await target.getAttribute("aria-pressed")) !== "true") await tap(); // la zona scelta resta tale cambiando giocatore
+  for (const name of names) {
+    await searchField(page).fill(name);
+    await page.keyboard.press("Enter");
+  }
 }
 
-/** Consegna lo stato alla UI di phase.rs come partita salvata, e la apre in un iframe. */
-async function openSimulator(page: Page, players: number, json: string): Promise<void> {
-  await page.evaluate(
-    async ({ players, json }) => {
-      const request = indexedDB.open("phase-game-state");
-      request.onupgradeneeded = () => request.result.createObjectStore("phase-game-state");
-      await new Promise((resolve) => (request.onsuccess = resolve));
-      const transaction = request.result.transaction("phase-game-state", "readwrite");
-      transaction.objectStore("phase-game-state").put(JSON.parse(json), "phase-game:prova");
-      await new Promise((resolve) => (transaction.oncomplete = resolve));
-      request.result.close();
-      const preferences = {
-        priorityPassingMode: "FullControl",
-        dismissedFlowHelpNudge: true,
-        dismissedSandboxToolsNudge: true,
-        dismissedReportCardNudge: true,
-      };
-      localStorage.setItem("phase-preferences", JSON.stringify({ state: preferences, version: 43 }));
-      const frame = document.createElement("iframe");
-      frame.id = "simulator";
-      frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
-      const game = `/game/prova?mode=local&players=${players}`;
-      frame.src = `/phase/index.html?open=${encodeURIComponent(game)}`;
-      document.body.append(frame);
-    },
-    { players, json },
-  );
+/** Tutte le carte sul board, come le mostra il Builder. */
+async function cardsOnBoard(page: Page) {
+  const board = [];
+  for (const tab of await tabs(page).all()) {
+    await tab.tap();
+    const zones = [];
+    for (const name of ["Command Zone", "Battlefield", "Hand"]) zones.push(await zone(page, name).cards());
+    board.push(zones);
+  }
+  return board;
 }
 
-/** Lo stato salvato dalla UI dopo l'ultima azione. */
+/** La partita salvata dalla UI di phase.rs dopo l'ultima azione. */
 const savedState = (page: Page): Promise<Json> =>
   page.evaluate(async () => {
     const request = indexedDB.open("phase-game-state");
     await new Promise((resolve) => (request.onsuccess = resolve));
-    const read = request.result.transaction("phase-game-state").objectStore("phase-game-state").get("phase-game:prova");
+    const read = request.result.transaction("phase-game-state").objectStore("phase-game-state").getAll();
     await new Promise((resolve) => (read.onsuccess = resolve));
     request.result.close();
-    return read.result.state?.state ?? read.result.state ?? read.result;
+    const [saved, ...others] = read.result;
+    if (others.length > 0) throw new Error("Sono rimaste partite precedenti");
+    return saved.state?.state ?? saved.state ?? saved;
   });
 
-/** Tocca un punto dell'elemento che non sia coperto da altri: le carte in mano si sovrappongono. */
-async function tap(page: Page, target: Locator): Promise<void> {
+/**
+ * Tocca, nella partita, un punto dell'elemento che non sia coperto da altri: le carte in mano si sovrappongono.
+ * Se non succede niente tocca di nuovo, come farebbe una persona: phase.rs ignora di proposito i tocchi
+ * dati a un pulsante mentre la sua scritta sta cambiando.
+ */
+async function tap(page: Page, target: Locator, happened: () => Promise<boolean>): Promise<void> {
   const visiblePoint = () =>
     target.first().evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -81,73 +65,102 @@ async function tap(page: Page, target: Locator): Promise<void> {
       }
       return null;
     }, undefined, { timeout: 5000 });
-  await expect.poll(visiblePoint, { timeout: 10_000, message: `Elemento non raggiungibile: ${target}` }).not.toBeNull();
-  await page.waitForTimeout(350); // fine delle animazioni
-  const point = (await visiblePoint())!;
-  await page.touchscreen.tap(point.x, point.y);
+  const frame = (await page.locator("iframe").boundingBox())!;
+  for (let attempts = 0; attempts < 4; attempts++) {
+    await expect.poll(visiblePoint, { timeout: 10_000, message: `Elemento non raggiungibile: ${target}` }).not.toBeNull();
+    await page.waitForTimeout(350); // fine delle animazioni
+    const point = await visiblePoint();
+    if (!point) continue;
+    await page.touchscreen.tap(frame.x + point.x, frame.y + point.y);
+    if (await expect.poll(happened, { timeout: 4000 }).toBe(true).then(() => true, () => false)) return;
+  }
+  throw new Error(`Toccarlo non ha effetto: ${target}`);
 }
 
 test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti passano, lo stack si risolve", async (players) => {
-  const { json, bolt, counter, bears } = scenario(players);
-  const context = await app.browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, locale: "en-US" });
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
-
-  await page.goto(app.url);
+  const page = await openBuilder(PHONE);
   expect(await page.locator("main").textContent()).toContain(version.commit.slice(0, 7));
-  await openSimulator(page, players, json);
 
-  const phase = page.frameLocator("#simulator");
-  const acting = (seat: number, timeout = 10_000) =>
-    expect.poll(() => phase.locator("[data-player-hud-anchor] [data-player-hud]").first().getAttribute("data-player-hud", { timeout }), { timeout }).toBe(String(seat));
+  await page.getByRole("combobox", { name: "Giocatori" }).selectOption(String(players));
+  for (const [seat, name] of COMMANDERS.slice(0, players).entries()) await add(page, seat, "Command Zone", name);
+  await add(page, P1, "Battlefield", "Hill Giant", "Mountain");
+  await add(page, P1, "Hand", "Lightning Bolt");
+  await add(page, P2, "Battlefield", "Grizzly Bears");
+  await add(page, P3, "Battlefield", "Island", "Island");
+  await add(page, P3, "Hand", "Counterspell");
+  const board = await cardsOnBoard(page);
+  expect(board).toEqual([
+    [[`${COMMANDERS[P1]}, comandante`], ["Hill Giant", "Mountain"], ["Lightning Bolt"]],
+    [[`${COMMANDERS[P2]}, comandante`], ["Grizzly Bears"], []],
+    [[`${COMMANDERS[P3]}, comandante`], ["Island", "Island"], ["Counterspell"]],
+    ...COMMANDERS.slice(3, players).map((name) => [[`${name}, comandante`], [], []]),
+  ]);
+  await press(page, "Avvia simulazione");
+
+  const phase = page.frameLocator("iframe");
+  const rail = page.getByRole("region", { name: "Simulazione" }).getByRole("status");
+  /** Tocca a questo posto: lo dicono sia la nostra app sia la UI di phase.rs, che ne mostra la vista. */
+  const acting = async (seat: number, timeout = 10_000) => {
+    await expect.poll(() => rail.innerText({ timeout }), { timeout }).toMatch(new RegExp(`^Agisce\\s+P${seat + 1}$`));
+    const hud = phase.locator("[data-player-hud-anchor] [data-player-hud]").first();
+    await expect.poll(() => hud.getAttribute("data-player-hud", { timeout }), { timeout }).toBe(String(seat));
+    expect(await hud.innerText()).toContain(`P${seat + 1}`);
+  };
   const pending = async () => {
     const { waiting_for, stack } = await savedState(page);
     return { ...waiting_for, stack: stack.length };
   };
   const pass = async () => {
-    const before = await pending();
-    // Lo stato salvato precede di poco la UI, che fino ad allora ignora il tocco senza cambiare nulla: si ritocca.
-    for (let attempt = 0; ; attempt++) {
-      await tap(page, phase.locator("[data-action-button-panel]").getByRole("button", { name: /^(Pass Priority|Resolve|Pass)$/ }));
-      try {
-        await expect.poll(pending, { timeout: attempt < 2 ? 3_000 : 10_000 }).not.toEqual(before);
-        return;
-      } catch (error) {
-        if (attempt >= 2) throw error;
-      }
-    }
+    const before = JSON.stringify(await pending());
+    const button = phase.locator("[data-action-button-panel]").getByRole("button", { name: /^(Pass Priority|Resolve|Pass)$/ });
+    await tap(page, button, async () => JSON.stringify(await pending()) !== before);
   };
   const cast = async (card: number, target: number) => {
-    await tap(page, phase.locator("[data-hand-card]"));
-    await tap(page, phase.locator(`[data-hand-drawer-state="open"] [data-drawer-card="${card}"]`));
-    const stack = (await pending()).stack;
-    await expect.poll(async () => { const p = await pending(); return p.stack > stack || /Target/.test(p.type); }, { timeout: 10_000 }).toBe(true);
+    const { stack } = await pending();
+    const drawer = phase.locator('[data-hand-drawer-state="open"]');
+    await tap(page, phase.locator("[data-hand-card]"), () => drawer.isVisible());
+    await tap(page, drawer.locator(`[data-drawer-card="${card}"]`), async () => { const now = await pending(); return now.stack > stack || /Target/.test(now.type); });
+    const chosen = async () => (await pending()).type === "Priority";
     // Il motore sceglie da solo quando il bersaglio possibile è uno.
-    if (/Target/.test((await pending()).type)) await tap(page, phase.locator(`[data-object-id="${target}"], [data-stack-entry="${target}"]`));
-    await expect.poll(async () => (await pending()).type, { timeout: 10_000 }).toBe("Priority");
+    if (!(await chosen())) await tap(page, phase.locator(`[data-object-id="${target}"], [data-stack-entry="${target}"]`), chosen);
   };
 
-  await acting(0, 60_000);
+  await acting(P1, 60_000);
   await phase.locator('img[src*="cards.scryfall.io"]').first().waitFor({ state: "attached" });
+  const { objects } = await savedState(page);
+  const named = (name: string): number => Object.values<Json>(objects).find((object) => object.name === name).id;
+  const [bolt, counter, bears] = [named("Lightning Bolt"), named("Counterspell"), named("Grizzly Bears")];
 
   await cast(bolt, bears);
   await pass();
-  await acting(1);
+  await acting(P2);
   await pass();
-  await acting(2);
+  await acting(P3);
   await cast(counter, bolt);
   expect((await pending()).stack).toBe(2);
 
   const seats = [];
   while ((await pending()).stack > 0 && seats.length < 2 * players) {
-    seats.push((await pending()).data.player);
+    const seat = (await pending()).data.player;
+    await acting(seat);
+    seats.push(seat);
     await pass();
   }
   // Un solo giro, a partire da chi ha lanciato il counter: risolvendosi porta via anche l'istantaneo.
   expect(seats).toEqual(Array.from({ length: players }, (_, i) => (i + 2) % players));
-  const { objects } = await savedState(page);
-  expect([bolt, counter, bears].map((id) => objects[id].zone)).toEqual(["Graveyard", "Graveyard", "Battlefield"]);
-  expect(errors).toEqual([]);
-  await context.close();
+  const after = (await savedState(page)).objects;
+  expect([bolt, counter, bears].map((id) => after[id].zone)).toEqual(["Graveyard", "Graveyard", "Battlefield"]);
+
+  await press(page, "Modifica board");
+  expect(await cardsOnBoard(page)).toEqual(board);
+
+  // Una variante dello stesso scenario: riparte da capo, con la modifica.
+  await tabs(page).nth(P2).tap();
+  await press(page, "Punti vita: togli 5");
+  await press(page, "Avvia simulazione");
+  await acting(P1, 60_000);
+  const variant = await savedState(page);
+  expect(variant.players.map((player: Json) => player.life)).toEqual([40, 35, ...Array(players - 2).fill(40)]);
+  expect(variant.players[P1].hand).toHaveLength(1);
+  await page.context().close();
 });

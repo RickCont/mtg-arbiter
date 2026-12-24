@@ -138,7 +138,8 @@ let retry = "";
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const setup = args.includes("--setup");
-  if (!existsSync(path.join(VENDOR, ".git"))) git("submodule", "update", "--init", "vendor/phase");
+  // Senza --depth, se phase.rs è andato avanti, git ne scarica tutta la storia: più di 1 GB.
+  if (!existsSync(path.join(VENDOR, ".git"))) git("submodule", "update", "--init", "--depth", "1", "vendor/phase");
   if (vendor("status", "--porcelain")) {
     throw new Error("vendor/phase contiene modifiche fatte a mano: va riportato allo stato originale.");
   }

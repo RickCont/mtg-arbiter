@@ -1,9 +1,12 @@
-// Il motore di phase.rs in Node, più le poche operazioni che servono ai test per costruire un board.
-// Dalla Milestone 3 il board lo costruirà PhaseScenarioLoader.
+// Il motore di phase.rs in Node, con cui i test costruiscono un board e lo giocano.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { activeBuildDir } from "../../scripts/phase/build-dir.ts";
+import { buildScenario } from "../../src/adapters/phase/scenarioBuilder.ts";
+import { planScenario } from "../../src/adapters/phase/scenarioPlan.ts";
+import { repairState } from "../../src/adapters/phase/simulator/stateJson.ts";
+import type { BoardState } from "../../src/domain/board.ts";
 
 // Lo stato del motore ha centinaia di campi e non ha tipi pubblicati: qui interessano pochi valori.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,60 +23,30 @@ wasm.load_card_database(readFileSync(path.join(SITE, "card-data.json")));
 
 export const state = (): Json => JSON.parse(wasm.export_game_state_json()).state;
 
+/** Prepara il board e lo riapre come farà la UI di phase.rs, dopo un passaggio per JavaScript. Il motore resta pronto a giocarlo. */
+export function play(board: BoardState): Json {
+  const json = buildScenario(wasm, planScenario(board));
+  wasm.clear_game_state();
+  wasm.restore_game_state(repairState(JSON.stringify(JSON.parse(json))));
+  return state();
+}
+
 export function submit(seat: number, action: Json): Json {
   const answer = wasm.submit_action(seat, action);
   if (answer.status !== "applied") throw new Error(`${JSON.stringify(action)}: ${JSON.stringify(answer)}`);
   return answer.result;
 }
 
-export const debug = (type: string, data?: Json): Json => submit(0, { type: "Debug", data: { type, data } });
+/** Chi ha la priorità passa. */
+export const pass = (): Json => submit(state().waiting_for.data.player, { type: "PassPriority" });
 
-const COMMANDERS = [
-  ["Krenko, Mob Boss"],
-  ["Omnath, Locus of Mana"],
-  ["Talrand, Sky Summoner"],
-  ["Sheoldred, Whispering One"],
-  ["Kozilek, Butcher of Truth"],
-  ["Thrasios, Triton Hero", "Tymna the Weaver"],
-];
+/** Le azioni che un giocatore può fare con un certo oggetto. */
+export const actionsWith = (seat: number, object_id: number): Json[] =>
+  wasm.get_legal_actions_for_viewer_js(seat).actions.filter(({ data }: Json) => data?.object_id === object_id || data?.source_id === object_id);
 
-/** Avvia una partita Commander e ne restituisce la risposta, anche se è un rifiuto. */
-export function initialize(players: number, commanders = COMMANDERS): Json {
-  const [player, opponent, ...others] = commanders.slice(0, players).map((commander) => ({
-    main_deck: Array(100 - commander.length).fill("Wastes"),
-    commander,
-  }));
-  const format = wasm.getFormatRegistry().find((f: Json) => f.format === "Commander").default_config;
-  return wasm.initialize_game({ player, opponent, ai_decks: others }, 7, format, null, players, 0);
-}
-
-/** Partita pronta per costruire il board: niente mulligan, mani vuote, ogni posto passa a mano. */
-export function startGame(players: number, { active = 0, phase = "PreCombatMain" } = {}): void {
-  const answer = initialize(players);
-  if (answer.error) throw new Error(JSON.stringify(answer));
-  debug("SetPhase", { phase, active_player: active });
-  for (const player of state().players) {
-    for (const id of player.hand) debug("MoveToZone", { object_id: id, to_zone: "Library", simulate: false });
-  }
-  for (let seat = 0; seat < players; seat++) {
-    submit(seat, { type: "SetPriorityPassingMode", data: { mode: "FullControl" } });
-  }
-}
-
-/** Crea una carta e ne restituisce l'id. */
-export function create(card: string, owner: number, zone: string): number {
-  const id = state().next_object_id;
-  debug("CreateCard", { card_name: card, owner, zone, run_etb: false });
-  return id;
-}
-
-export const commanderOf = (seat: number): number =>
-  Object.values<Json>(state().objects).find((o) => o.is_commander && o.owner === seat).id;
-
-/** Modifica lo stato esportato e lo fa rileggere al motore, per i campi che non hanno un comando. */
-export function editState(edit: (state: Json) => void): void {
-  const saved = JSON.parse(wasm.export_game_state_json());
-  edit(saved.state);
-  wasm.clear_game_state();
-  wasm.import_game_state(JSON.stringify(saved));
+/** L'oggetto del motore con quel nome, che deve essere uno solo. */
+export function objectNamed(name: string): Json {
+  const found = Object.values<Json>(state().objects).filter((object) => object.name === name);
+  if (found.length !== 1) throw new Error(`${found.length} oggetti si chiamano ${name}`);
+  return found[0];
 }

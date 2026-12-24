@@ -6,11 +6,12 @@ interface Props {
   title: string;
   /** L'elemento a cui affiancarsi, senza coprirlo. Se manca, il riquadro sta al centro. */
   anchor?: Element;
-  onClose: () => void;
+  /** Se manca, si chiude solo con i comandi che contiene: un tocco di troppo non lo fa sparire. */
+  onClose?: () => void;
   children: ReactNode;
 }
 
-/** Un riquadro sopra la pagina. Si chiude con ✕, con Esc o toccando fuori. */
+/** Un riquadro sopra la pagina. Di solito si chiude con ✕, con Esc o toccando fuori. */
 export function Popup({ title, anchor, onClose, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -28,11 +29,12 @@ export function Popup({ title, anchor, onClose, children }: Props) {
   }, [anchor]);
 
   return (
-    <dialog ref={dialog} aria-labelledby={titleId} onCancel={onClose} onClick={(event) => event.target === dialog.current && onClose()}>
+    <dialog ref={dialog} aria-labelledby={titleId} onCancel={onClose ?? ((event) => event.preventDefault())}
+      onClick={(event) => event.target === dialog.current && onClose?.()}>
       <div className="popup">
         <header>
           <h2 id={titleId}>{title}</h2>
-          <button type="button" aria-label="Chiudi" onClick={onClose}>✕</button>
+          {onClose && <button type="button" aria-label="Chiudi" onClick={onClose}>✕</button>}
         </header>
         {children}
       </div>

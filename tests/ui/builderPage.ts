@@ -7,8 +7,11 @@ import { openApp } from "../browser.ts";
 
 export const PHONE = { width: 844, height: 390 };
 
+/** L'app con una partita finta al posto del motore. */
+export const FAKE_SIMULATION = "tests/ui/ports.html";
+
 /** Avvia l'app per i test di un file. Dà la funzione che apre il Builder in una pagina nuova, su un board già salvato se serve. */
-export function useBuilder() {
+export function useBuilder(path = "") {
   let app: Awaited<ReturnType<typeof openApp>>;
   const pageErrors: string[] = [];
   beforeAll(async () => { app = await openApp(); });
@@ -16,7 +19,8 @@ export function useBuilder() {
   afterAll(() => app?.close());
 
   return async function openBuilder(viewport = PHONE, board?: BoardState, prepare?: (page: Page) => Promise<unknown>): Promise<Page> {
-    const context = await app.browser.newContext({ viewport, hasTouch: true, isMobile: true });
+    // La UI di phase.rs parla la lingua del browser: i test ne cercano i pulsanti in inglese, su qualunque computer.
+    const context = await app.browser.newContext({ viewport, hasTouch: true, isMobile: true, locale: "en-US" });
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     page.on("pageerror", (error) => pageErrors.push(String(error)));
@@ -25,8 +29,8 @@ export function useBuilder() {
       localBoardRepository({ getItem: () => null, setItem: save }).save(board);
     }
     await prepare?.(page);
-    await page.goto(app.url);
-    await page.locator("aside input:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
+    await page.goto(app.url + path);
+    await page.locator("aside input[type=search]:enabled").or(page.getByText("Elenco delle carte non disponibile")).waitFor();
     return page;
   };
 }

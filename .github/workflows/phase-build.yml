@@ -178,6 +178,7 @@ jobs:
         run: |
           site=out/public/phase
           mv $site/audio out/public/audio
+          cp $site/logo.webp out/public/ # lo cerca nella radice anche la schermata di caricamento
           mkdir $site/engine
           cp vendor/phase/client/src/wasm/engine_wasm* $site/engine/
           mv cards/coverage-data.json out/

@@ -46,4 +46,9 @@ export default defineConfig(
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   { files: ["src/adapters/phase/simulator/config.js"], languageOptions: { globals: { window: "readonly", location: "readonly", history: "readonly", URLSearchParams: "readonly" } } },
+  {
+    // Il service worker; __BUILD__ lo sostituisce scripts/pwa/plugin.ts.
+    files: ["static/sw.js"],
+    languageOptions: { globals: { self: "readonly", caches: "readonly", location: "readonly", fetch: "readonly", URL: "readonly", __BUILD__: "readonly" } },
+  },
 );

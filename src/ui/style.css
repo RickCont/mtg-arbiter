@@ -243,6 +243,47 @@ option {
   min-height: var(--tap);
 }
 
+.builder aside .photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.photo .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Le carte trovate in una foto, su due colonne se c'è posto: si tocca una carta per sceglierla o scartarla. */
+.found {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 4px;
+  width: min(560px, calc(100vw - 48px));
+  max-height: 46dvh;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.found button {
+  display: grid;
+  width: 100%;
+  height: auto;
+  min-height: var(--tap);
+  padding: 4px 10px;
+  text-align: left;
+}
+
+.found small {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
 .mana {
   display: flex;
   gap: 2px;
@@ -579,17 +620,110 @@ dialog::backdrop {
 
 /* --- Simulazione --- */
 
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.problems {
+  display: grid;
+  gap: 10px;
+  max-width: 440px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .simulator {
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
+  grid-template-columns: 60px minmax(0, 1fr);
   height: 100dvh;
 }
 
-.simulator button {
-  position: absolute;
-  top: var(--gap);
-  left: var(--gap);
-  padding: 0 16px;
+.simulator aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--gap) 4px;
+  background: #0b1020;
+  font-size: 11px;
+  text-align: center;
+}
+
+.simulator aside p {
+  color: var(--muted);
+}
+
+.simulator aside strong {
+  display: block;
+  margin-top: 2px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 22px;
+  animation: acting 1.2s ease-out;
+}
+
+/* Quando tocca a un altro il nome si accende per un attimo: chi guarda il tavolo se ne accorge. */
+@keyframes acting {
+  from {
+    background: var(--accent);
+    color: var(--background);
+  }
+}
+
+.simulator aside button {
+  height: 48px;
+}
+
+.simulator iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* --- Telefono in verticale --- */
+
+.rotate-notice {
+  display: none;
+}
+
+/*
+ * Solo sui telefoni: un tablet in verticale ha spazio a sufficienza. In verticale il Builder è più largo del
+ * telefono, e il browser allarga la pagina oltre lo schermo: l'avviso sta in alto a sinistra, che resta in vista,
+ * largo quanto il telefono più stretto.
+ */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  .rotate-notice {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+    width: min(340px, calc(100vw - 16px));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 14px;
+    background: #0b1020;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+
+  .rotate-notice .icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--accent);
+  }
+
+  .rotate-notice p {
+    flex: auto;
+  }
+
+  .rotate-notice button {
+    padding: 0 16px;
+  }
 }

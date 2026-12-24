@@ -54,6 +54,24 @@ describe.concurrent.each(SCREENS)("schermo $width x $height", (viewport) => {
   });
 });
 
+test("In verticale un avviso chiede di ruotare il telefono, senza impedire di usare l'app", async () => {
+  const PORTRAIT = { width: PHONE.height, height: PHONE.width };
+  const page = await openBuilder(PORTRAIT);
+  const notice = page.getByRole("note");
+  expect(await notice.innerText()).toContain("Ruota il telefono in orizzontale");
+  // Sullo schermo, anche se la pagina in verticale è più larga del telefono e il browser la allarga.
+  const box = await notice.evaluate((element) => element.getBoundingClientRect().toJSON());
+  expect(box.left >= 0 && box.top >= 0 && box.right <= PORTRAIT.width && box.bottom <= PORTRAIT.height).toBe(true);
+  await searchField(page).fill("Island"); // l'app resta utilizzabile
+  await page.setViewportSize(PHONE);
+  expect(await notice.isVisible()).toBe(false);
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.setViewportSize(PORTRAIT);
+  await notice.getByRole("button", { name: "Ok" }).tap();
+  expect(await notice.count()).toBe(0);
+  await page.context().close();
+});
+
 test.concurrent.each(SCREENS)("ricerca, carte in attesa e riquadri stanno in $width x $height", async (viewport) => {
   const page = await openBuilder(viewport, crowdedBoard(4));
   for (let i = 0; i < 8; i++) {
@@ -124,19 +142,5 @@ test("Declare Blockers non si può scegliere", async () => {
   expect(await page.getByLabel("Fase").locator("option").allTextContents()).toEqual([
     "Upkeep", "Draw", "Main 1", "Declare Attackers", "Main 2", "End Step",
   ]);
-  await page.context().close();
-});
-
-test("si va alla simulazione e si torna al Builder com'era", async () => {
-  const page = await openBuilder();
-  await tabs(page).nth(2).tap();
-  await press(page, "Punti vita: togli 1");
-  await press(page, "Avvia simulazione");
-  expect(await page.locator(".builder").isVisible()).toBe(false);
-  expect(await page.getByRole("region", { name: "Simulazione" }).textContent()).toContain("4 giocatori, turno di P1, Main 1.");
-  expect(await layoutProblems(page)).toEqual([]);
-  await press(page, "Torna al Builder");
-  expect(await selected(page)).toBe("P3");
-  expect(await tabs(page).nth(2).getAttribute("aria-label")).toContain("39 punti vita");
   await page.context().close();
 });

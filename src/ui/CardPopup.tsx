@@ -30,7 +30,8 @@ export function CardPopup({ board, id, anchor, onChange, onMove, onClose }: Prop
   const player = board.players[seat]!;
   const commander = isCommander(player, id);
   const change = (values: Partial<Pick<Card, "tapped" | "summoningSick" | "counters">>) => onChange(updateCard(board, id, values));
-  const counters = card.info.loyalty === undefined ? "Segnalini +1/+1" : "Fedeltà";
+  // Un planeswalker senza fedeltà va nel cimitero.
+  const [counters, min] = card.info.loyalty === undefined ? ["Segnalini +1/+1", 0] as const : ["Fedeltà", 1] as const;
 
   return (
     <Popup title={card.info.name} anchor={anchor} onClose={onClose}>
@@ -42,7 +43,7 @@ export function CardPopup({ board, id, anchor, onChange, onMove, onClose }: Prop
           </div>
           <div className="field">
             <span>{counters}</span>
-            <Stepper label={counters} value={card.counters} steps={[1, 5]} min={0} onChange={(value) => change({ counters: value })} />
+            <Stepper label={counters} value={card.counters} steps={[1, 5]} min={min} onChange={(value) => change({ counters: value })} />
           </div>
         </>
       )}
