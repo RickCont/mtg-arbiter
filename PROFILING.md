@@ -4,7 +4,7 @@ La memoria è il rischio principale dell'app su un telefono: una partita fa gira
 
 Servono un computer con l'app installata ([INSTALL.md](INSTALL.md)), il telefono e un cavo USB. Le prove sono due: una veloce, che basta quasi sempre, e una dettagliata, per capire che cosa occupa la memoria.
 
-I comandi `adb` e i nomi dei menu sono quelli delle versioni attuali di Android, Chrome e Safari, ma la procedura non è ancora stata provata su un telefono vero: se qualcosa ha un nome diverso, annotarlo.
+Su Android c'è anche una prova automatica, `npm run phone:profile` (sezione 2): guida l'app dal computer e misura memoria, CPU e GPU. È provata su un Galaxy S23 con Samsung Internet. Le prove a mano e la parte su iPhone non sono ancora state fatte su un telefono vero: se qualcosa ha un nome diverso, annotarlo.
 
 ## 1. Preparare la prova
 
@@ -26,6 +26,31 @@ Samsung Internet è costruito su Chromium, come Chrome: gli strumenti sono gli s
 2. Collegare il cavo e, sul telefono, consentire il debug al computer.
 3. Sul computer installare gli strumenti di Android: `brew install --cask android-platform-tools`. `adb devices` deve elencare il telefono con la parola `device`.
 4. In Chrome sul computer aprire `chrome://inspect/#devices`, con **Discover USB devices** attivo. Aprendo l'app sul telefono, compare nell'elenco, sotto il nome del browser: **inspect** apre DevTools sulla pagina del telefono. Se Samsung Internet non compare, la prova dettagliata si fa con Chrome sul telefono; la prova veloce funziona comunque.
+
+### Prova automatica
+
+Con il telefono collegato e l'app aperta e in primo piano (indirizzo di `npm run phone`), in un altro terminale:
+
+```sh
+npm run phone:profile
+```
+
+Lo script, `scripts/phone/profile.ts`, si collega al browser come DevTools e usa solo la scheda dell'app:
+
+1. salva il board del telefono in un file temporaneo (ne stampa il percorso) e mette quello di prova della sezione 6.7 di [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md): 4 giocatori, 48 carte;
+2. tiene il Builder fermo 10 secondi, tocca **Avvia simulazione**, aspetta il tavolo, poi tiene la partita ferma 20 secondi;
+3. ogni mezzo secondo legge dal telefono, con `adb`, la memoria e il tempo di CPU di ogni processo del browser e il carico della GPU;
+4. alla fine rimette il board del telefono e ricarica la pagina.
+
+Stampa i tempi, la memoria al picco in ogni fase, la memoria del motore WASM e lo heap JavaScript di ogni worker, la CPU e la GPU con l'app ferma. La CPU è in percentuale di un core: 100% vuol dire un core sempre occupato. Le opzioni provano la grafica di phase.rs senza toccare le impostazioni del telefono, e alla fine le preferenze tornano com'erano:
+
+| Opzione | Effetto |
+|---|---|
+| `--vfx minimal` (o `reduced`, `full`) | la qualità degli effetti di phase.rs; `minimal` ferma lo sfondo 3D |
+| `--reduced-motion` | come se il telefono chiedesse meno animazioni (**Rimuovi animazioni** nelle impostazioni di accessibilità) |
+| `--mute` | musica spenta |
+
+Per esempio `npm run phone:profile -- --reduced-motion --mute`. Non si misura la banda della memoria né la corrente della batteria: i contatori dell'hardware chiedono un telefono con i permessi di root, e la batteria con il cavo collegato si sta caricando. CPU e GPU sono il segno più fedele del consumo che si può leggere.
 
 ### Prova veloce: la memoria vera dei processi
 
@@ -94,4 +119,4 @@ Per ogni board:
 
 Nelle note: se la pagina si è ricaricata o chiusa, e le righe di `logcat` di quel momento.
 
-I file da mandarmi sono `memoria.txt`, le registrazioni della scheda Performance o di Timelines e, se fatti, gli heap snapshot. Per confronto, su questo Mac, con 4 giocatori e 48 carte, la pagina arriva a circa 1,1 GB durante la costruzione e tra 1,5 e 1,8 GB durante la partita; prima che il motore ricevesse solo le carte della partita erano 1,6 e 1,9 GB (sezione 6.7 di [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md)).
+I file da mandarmi sono `memoria.txt`, le registrazioni della scheda Performance o di Timelines e, se fatti, gli heap snapshot. Per confronto, con 4 giocatori e 48 carte: sul Galaxy S23 il processo dell'app arriva a circa 0,5 GB durante la costruzione e a 0,55-0,6 GB durante la partita; su questo Mac la pagina arriva a circa 1,1 GB e tra 1,5 e 1,8 GB (sezione 6.7 di [ARCHITECTURE_NOTES.md](ARCHITECTURE_NOTES.md)).

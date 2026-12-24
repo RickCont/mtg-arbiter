@@ -319,7 +319,26 @@ Cosa pesa adesso:
 | Indice per la ricerca (`cards.json`) | 2,7 MB | | |
 | Regole e immagini di tutte le carte | 142 MB | 13,5 MB | non si scaricano più |
 
-Sul telefono una prima partita scarica e tiene circa 80 MB (il motore e il resto della UI di phase.rs, la musica, l'indice, i file delle carte), contro i circa 250 MB di prima. Se le misure sul telefono chiederanno altro risparmio, andrà cercato nel motore.
+Sul telefono una prima partita scarica e tiene circa 80 MB (il motore e il resto della UI di phase.rs, la musica, l'indice, i file delle carte), contro i circa 250 MB di prima. Dopo una partita e qualche immagine l'app occupa circa 100 MB.
+
+**Sul telefono.** Galaxy S23 (Snapdragon 8 Gen 2, 8 GB, 1,6 GB disponibili all'inizio della prova), Samsung Internet 31, app installata e servita da `npm run phone`, stesso board; misure di `npm run phone:profile` ([PROFILING.md](PROFILING.md)). La memoria è quella del processo dell'app, al picco.
+
+| | Costruzione | Tavolo | Memoria, costruzione | Memoria, partita | A partita ferma |
+|---|---|---|---|---|---|
+| Galaxy S23 | 1,3-1,8 s | 1,7-2,6 s | 0,4-0,56 GB | 0,54-0,62 GB | 0,5-0,54 GB |
+
+A partita ferma Android conta 465 MB a carico dell'app. Di questi, lo heap JavaScript della pagina e dell'iframe (uno solo, sono nello stesso processo) è di 54 MB e la memoria lineare del motore WASM di 47 MB: il resto, circa 350 MB, è soprattutto il codice del motore compilato dal browser, che cresce con la dimensione del file (sezione sopra). Il worker della costruzione si chiude e la sua memoria torna al sistema prima della partita.
+
+**Batteria.** Con la grafica di phase.rs come viene, una partita in cui nessuno tocca niente tiene occupati circa un core del telefono (il processo grafico del browser al 61-66%, quello dell'app al 36-41%) e la GPU al 17-28%: lo sfondo del campo di battaglia è una scena 3D (three.js) disegnata a ogni fotogramma, e quattro animazioni CSS pulsano senza fine (luce del turno, bordo e pulsante della priorità). Il Builder fermo non consuma nulla.
+
+| Partita ferma, 20 s | GPU | CPU, processo grafico | CPU, app |
+|---|---|---|---|
+| Grafica come viene | 28% | 66% | 41% |
+| Effetti al minimo (`vfxQuality: "minimal"`) | 17% | 61% | 36% |
+| Meno animazioni (`prefers-reduced-motion`) | 0% | sotto lo 0,5% | 2,5% |
+| Meno animazioni e musica spenta | 0% | sotto lo 0,5% | 2,0% |
+
+Gli effetti al minimo fermano solo lo sfondo 3D. La richiesta di meno animazioni, che phase.rs rispetta sia nel JavaScript sia nel CSS, ferma anche le pulsazioni e porta il consumo a quasi zero. La musica pesa poco.
 
 ### 6.8 Solo le carte della partita
 
