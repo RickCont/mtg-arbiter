@@ -571,7 +571,7 @@ Nell'app, su questo Mac, una foto si legge in 2-5 secondi. Sull'S23 (24/12/2026)
 | Cercare le righe, a 3200 pixel | 4,3-4,9 s |
 | Leggerle e raddrizzarle | 1,1 s |
 
-Quasi tutto il tempo è la ricerca delle righe, che cresce col quadrato del lato. La GPU, con WebGPU, non si può usare: Samsung Internet 31 la offre (Adreno 740, anche `shader-f16`), ma con onnxruntime 1.31.1 il modello delle righe si ferma ("Invalid ShaderModule Conv2dMM", con entrambe le disposizioni dei dati), con 1.22.0 gira in 2,7 s ma non trova nessuna riga, con 1.20.1 ne trova una. Più thread si sono misurati in una pagina di prova isolata (COOP e COEP), servita dal computer come `localhost` attraverso il cavo (`adb reverse`), con gli stessi file e la stessa foto. Ogni riga è una lettura in un worker nuovo, come nell'app, poi una seconda con il lettore già pronto:
+Quasi tutto il tempo è la ricerca delle righe, che cresce col quadrato del lato. La GPU, con WebGPU, non si può usare: Samsung Internet 31 la offre (Adreno 740, anche `shader-f16`), ma con onnxruntime 1.31.1 il modello delle righe si ferma ("Invalid ShaderModule Conv2dMM", con entrambe le disposizioni dei dati), con 1.22.0 gira in 2,7 s ma non trova nessuna riga, con 1.20.1 ne trova una. Nemmeno WebGL conviene: va adattato il modello (`HardSigmoid` ed `Erf` riscritti con operazioni semplici, forma dell'immagine fissa, `Resize` da "nearest" a "linear"), e allora a 1280 pixel cerca le righe in 2,7-4,2 s contro 0,8-1,0 s del processore; a 3200 pixel la pagina si blocca. Più thread si sono misurati in una pagina di prova isolata (COOP e COEP), servita dal computer come `localhost` attraverso il cavo (`adb reverse`), con gli stessi file e la stessa foto. Ogni riga è una lettura in un worker nuovo, come nell'app, poi una seconda con il lettore già pronto:
 
 | Thread | Preparare | Cercare le righe | Leggerle | Totale della lettura |
 |---|---|---|---|---|
@@ -581,7 +581,7 @@ Quasi tutto il tempo è la ricerca delle righe, che cresce col quadrato del lato
 | 4 | 0,8 s | 2,5-3,3 s | 0,6-1,0 s | 3,1-4,0 s |
 | 6 | 0,8 s | 5,4-5,6 s | 2,0-2,6 s | 7,4-8,2 s |
 
-Con 3-4 thread una foto passa da 6,2-6,8 a 4,0-5,1 secondi; con 6 peggiora, perché i core lenti dell'S23 rallentano gli altri. Le altre leve: il lettore tenuto pronto tra una foto e l'altra (1 s in meno dalla seconda), un lato più piccolo per la ricerca delle righe (a 2560 pixel circa il 36% in meno, ma si perdono titoli piccoli).
+Con 3-4 thread una foto passa da 6,2-6,8 a 4,0-5,1 secondi; con 6 peggiora, perché i core lenti dell'S23 rallentano gli altri. Le altre leve: il lettore tenuto pronto tra una foto e l'altra (1 s in meno dalla seconda), un lato più piccolo per la ricerca delle righe (a 2560 pixel circa il 36% in meno, ma si perdono titoli piccoli). Per ora la lettura resta su un solo thread del processore.
 
 ### 12.5 Limiti
 
@@ -610,6 +610,6 @@ Con 3-4 thread una foto passa da 6,2-6,8 a 4,0-5,1 secondi; con 6 peggiora, perc
 
 **Milestone 5** (fatta in anticipo, da provare su un telefono vero)
 
-- Misurata la lettura sul telefono (sezione 12.4): 3-4 thread la accorciano di circa un terzo, ma servono COOP e COEP; la GPU sull'S23 oggi dà errori. Se legge male, provare il modello small.
+- Misurata la lettura sul telefono (sezione 12.4): 3-4 thread la accorciano di circa un terzo, ma servono COOP e COEP, e per ora si resta su uno; la GPU sull'S23 oggi dà errori (WebGPU) o è più lenta del processore (WebGL). Se legge male, provare il modello small.
 - Per le carte in italiano servirebbero i nomi stampati nelle altre lingue, che i dati di phase.rs non hanno: andrebbero presi da Scryfall, che li ha per ogni stampa.
 - Per i token servirebbe il catalogo del motore (sezione 7).
