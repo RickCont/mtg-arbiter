@@ -14,7 +14,7 @@ npm run dev
 
 L'interfaccia è pensata per un telefono in orizzontale: nel browser del computer conviene provarla in modalità responsive, a 844x390.
 
-I passi completi per un nuovo computer, la prova da un telefono e i problemi più comuni sono in [INSTALL.md](INSTALL.md).
+I passi completi per un nuovo computer, la prova da un telefono e i problemi più comuni sono in [INSTALL.md](INSTALL.md); come misurare memoria e tempi sul telefono in [PROFILING.md](PROFILING.md).
 
 ## Comandi
 

@@ -11,6 +11,7 @@ I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (
 - **Se il board va corretto, l'app dice quale carta o quale giocatore**, e perché (sezione 5.6). La partita si apre solo se corrisponde al Builder.
 - **La UI di phase.rs è una build separata**, compilata da GitHub Actions (sezione 10) e mostrata in un iframe servito dalla stessa origine sotto `/phase/`.
 - **L'hot-seat si ottiene con due moduli nostri** (meno di cento righe), inseriti dalla nostra configurazione di build. La vista segue sempre chi deve agire, e l'app ne mostra il nome.
+- **Il motore riceve solo le carte della partita** (sezione 6.8): quelle del board e quelle che i loro effetti possono portare in gioco. Pochi KB al posto di 140 MB di file, scaricati una volta per carta.
 - **La zona Stack e la fase Declare Blockers non si possono impostare direttamente** (sezione 5.4): il piano le esclude dalla prima versione del Builder.
 
 ## 2. Cosa è stato provato
@@ -76,14 +77,17 @@ Builder (BoardState)
 scenarioPlan.ts: traduttore puro -> piano, cioè la lista ordinata dei comandi
    v
 scenarioWorker.ts: Web Worker con il motore WASM
+   cardShards.ts: scarica solo i file delle carte della partita (sezione 6.8)
    scenarioBuilder.ts: avvio partita -> comandi del piano -> controllo -> esportazione
-   |  JSON (0,5-1,7 MB) oppure le carte da correggere; poi il worker si chiude
+   |  JSON (0,5-1,7 MB) e le carte usate, oppure quelle da correggere; poi il worker si chiude
    v
 handoff.ts: IndexedDB "phase-game-state", chiave "phase-game:<id>", e preferenze
+simulator/gameCards.ts: IndexedDB "mtg-arbiter-game-cards", le carte della partita
    |  phaseSimulatorView: crea l'iframe
    v
 /phase/index.html?open=/game/<id>?mode=local&players=N
    config.js nostro imposta l'indirizzo -> parte il client di phase.rs
+   engine.ts e seat.ts: chi chiede i file completi delle carte riceve quelli della partita
    |  seat.ts: postMessage con chi deve agire, e all'uscita dalla partita
    v
 Striscia a sinistra della partita: "Agisce P3" e "Modifica board"
@@ -297,25 +301,50 @@ Basta rimuovere l'iframe: il Builder resta montato e conserva il suo stato. Succ
 
 ### 6.7 Tempi e memoria
 
-Due misure per riga, su questo Mac, con il motore di release: 4 giocatori, 48 carte diverse in gioco, file locali. Il tempo va dall'apertura dell'iframe al tavolo giocabile. Una pagina vuota usa già 0,25 GB.
+Misure su questo Mac, sull'app completa servita da Vite: 4 giocatori, 48 carte diverse in gioco, Chrome di Playwright con lo schermo di un telefono. La memoria è quella del processo della pagina (che contiene anche l'iframe e i worker), al picco; a vuoto è già 0,33 GB. La costruzione va dal tocco su **Avvia simulazione** all'iframe, il tavolo dall'iframe alla prima immagine sul tavolo.
 
-| Carte caricate nell'iframe | Tempo | Memoria, picco | Memoria, a regime |
+| Carte date al motore | Costruzione | Tavolo | Memoria, costruzione | Memoria, partita |
+|---|---|---|---|---|
+| Tutte, nel worker e nell'iframe | 5,0 s | 2,2 s | 1,57 GB | 1,87 GB |
+| Solo quelle in gioco (sezione 6.8) | 0,8 s | 1,1-1,6 s | 1,1-1,17 GB | 1,5-1,8 GB |
+
+La memoria della partita varia molto da una misura all'altra: macOS non toglie subito al processo la memoria che il worker della costruzione ha liberato chiudendosi. Il tempo e la memoria della costruzione invece sono stabili.
+
+Cosa pesa adesso:
+
+| Contenuto | File | Compresso | Note |
 |---|---|---|---|
-| Tutte (36.409) | 3,2 s | 1,5 GB | 1,05 GB |
-| Solo quelle in gioco | 1,9 s | 1,15 GB | 1,0 GB |
+| Motore WASM (`engine_wasm_bg.wasm`) | 58 MB | 13,8 MB | 50 MB sono codice. Ogni istanza, una nel worker della costruzione e una in quello della partita, porta la pagina a circa 0,8 GB in più: è il motore a pesare, non più le carte |
+| Carte della partita (`card-shards/`) | 2,6 MB per 48 carte | | i file intorno alle carte in gioco, tenuti dal service worker per le partite seguenti |
+| Indice per la ricerca (`cards.json`) | 2,7 MB | | |
+| Regole e immagini di tutte le carte | 142 MB | 13,5 MB | non si scaricano più |
 
-Cosa pesa:
+Sul telefono una prima partita scarica e tiene circa 80 MB (il motore e il resto della UI di phase.rs, la musica, l'indice, i file delle carte), contro i circa 250 MB di prima. Se le misure sul telefono chiederanno altro risparmio, andrà cercato nel motore.
 
-| Contenuto | File | Compresso | Memoria |
-|---|---|---|---|
-| Regole delle carte (`card-data.json`) | 102 MB | 9,7 MB | circa 400 MB durante il caricamento |
-| Motore WASM | 58 MB | 13,8 MB | circa 110 MB |
-| Indici delle immagini | 42 MB | 3,8 MB | circa 30 MB |
-| Immagini, prese da Scryfall | nessuno | 0,3 MB per 24 carte | non distinguibile dal rumore |
+### 6.8 Solo le carte della partita
 
-Prima dell'iframe c'è la costruzione del board nel worker: circa 3 secondi, quasi tutti per caricare il motore e le regole delle carte. Le due fasi non si sommano, perché il worker si chiude. In una misura sull'app completa, con 4 giocatori e 40 carte, il processo della pagina è arrivato a 1,0 GB durante la costruzione e a 1,35 GB durante la partita.
+`card-data.json` (102 MB) e `scryfall-data.json` (40 MB) contengono tutte le carte di Magic. Il motore e la UI di phase.rs li leggerebbero interi a ogni partita: è la parte più grande dello spazio sul telefono e del picco di memoria (sezione 6.7). Ricevono invece solo le carte della partita.
 
-La memoria è il rischio principale per i telefoni. Il risparmio più grande a portata di mano è caricare solo le regole delle carte in gioco.
+**Divisione.** All'avvio di Vite, come per l'indice della sezione 7, `scripts/phase/card-shards.ts` divide i due file in `public/card-shards/`: un file per le prime tre cifre dell'oracle id, 4096 in tutto, di circa 33 KB. In poco più di un secondo. Per ogni oracle id un file contiene:
+
+- tutte le voci di `card-data.json` con quell'oracle id: le facce, comprese quelle che il motore tiene sotto chiavi nascoste (`nome [oracle id]`, per esempio le metà di un meld);
+- tutte le voci di `scryfall-data.json` della carta, con le loro chiavi (oracle id, nome, nome della prima faccia);
+- gli oracle id delle carte che nomina, cioè quelle che il motore deve avere per poterla giocare: il risultato di un meld, le carte evocate (Conjure) o copiate per nome, le opzioni di una scelta di nomi (Garth One-Eye), uno spellbook. Si cercano nei campi `name`, `result`, `options` e `spellbook`, tranne le quantità (`{"type": "Variable", "name": "X"}`).
+
+`common.json` contiene i gruppi di Wastes e del comandante provvisorio, che servono a costruire ogni partita (sezione 5.2), e le immagini che non sono di nessuna carta del motore, quasi tutte di token: 0,7 MB.
+
+Di ogni carta si tolgono le legalità degli altri formati e `metadata.source_printing_ids`, che usa solo uno strumento di phase.rs. Le rulings restano: la UI le mostra nell'anteprima. Dei campi di `scryfall-data.json` non si toglie niente: phase.rs scarta il file intero se una voce non li ha tutti (`isScryfallDataEntry`, `client/src/services/scryfall.ts:186`).
+
+**Ricomposizione.** Il worker che costruisce la partita scarica il file comune e quelli delle carte del board, poi quelli delle carte che nominano, fino in fondo (`gameCards` in `cardShards.ts`). Con quattro carte di prova bastano 16 file: 34 KB di regole e 0,7 MB di immagini. Una carta che phase.rs non conosce non ha un file, e il motore la rifiuta come prima (sezione 5.6). Nei dati delle carte c'è anche il numero della sezione 5.3: `repairState` lo ripara.
+
+**Consegna alla UI.** phaseScenarioLoader salva i due file ridotti in IndexedDB (`mtg-arbiter-game-cards`) insieme alla partita. Nella build della UI, `simulator/gameCards.ts` risponde con quelli a ogni richiesta di `/phase/card-data.json` e `/phase/scryfall-data.json`: nel worker del motore lo attiva `engine.ts`, nella pagina `seat.ts`. Se IndexedDB non ha niente, arrivano i file completi.
+
+**Controlli.** `tests/phase/shards.test.ts` mette in partita, a gruppi di mille, tutte le carte dell'indice, con tutti i dati, e chiede al motore quali carte gli servirebbero (`build_ai_card_subset`, la stessa funzione con cui phase.rs prepara un database ridotto per i worker della sua AI). Nessuna manca tra quelle dei file: se phase.rs cambiasse il modo in cui una carta ne nomina un'altra, il test lo direbbe a `npm run update:phase`. Dura circa 35 secondi. Tutti i test del motore (sezione 2) costruiscono le partite con le sole carte che l'app gli darebbe, e lo smoke test controlla che la UI non scarichi i file completi.
+
+Limiti:
+
+- una carta mai usata richiede la rete, per scaricarne il file; il service worker conserva quelli già scaricati;
+- "scegli il nome di una carta" senza un elenco stampato (Pithing Needle, Meddling Mage) propone solo le carte caricate: il motore ricava i nomi dal database (`state.all_card_names`, `crates/engine/src/game/printed_cards.rs:1937`).
 
 ## 7. CardCatalog: carte supportate
 
@@ -414,6 +443,7 @@ Contenuto di una build, in `.phase/<commit>-<impronta>/` (fuori da git):
 |---|---|
 | `public/phase/`, `public/audio/` | Ciò che si serve al browser (sezione 6.1). `public` è la cartella pubblica di Vite, quindi non serve un server nostro |
 | `public/cards.json` | Indice delle carte per la ricerca, generato sul computer (sezione 7) |
+| `public/card-shards/` | Dati delle carte divisi in 4096 file, generati sul computer (sezione 6.8) |
 | `coverage-data.json` | Carte supportate, da cui nasce l'indice |
 | `build.json` | Commit, data e impronta |
 
@@ -425,7 +455,7 @@ La cartella `public` di Vite è la build di phase.rs, quindi manifest, icone e s
 |---|---|---|
 | Pagine (`/`, `/phase/index.html`) | Rete, poi cache | Sempre l'ultima versione quando c'è rete. Senza rete, o se al posto del server risponde un errore (5xx), l'ultima scaricata; un indirizzo mai visto, come `/game/...` di una partita ricaricata, è la nostra app, come sul server |
 | File dell'app (JS, CSS, icone) | Cache `app-<impronta>` | Scaricati all'installazione del service worker, tranne quelli sopra 1 MB, che si tengono quando servono |
-| Build di phase.rs (`/phase/`, `/audio/`, `/cards.json`) | Cache `phase-<build>` | Più di 200 MB: si tengono man mano che servono. Cambiando build si scaricano di nuovo |
+| Build di phase.rs (`/phase/`, `/audio/`, `/cards.json`, `/card-shards/`) | Cache `phase-<build>` | Si tengono man mano che servono: dei dati delle carte, solo i file di quelle usate. Cambiando build si scaricano di nuovo |
 | Immagini delle carte (Scryfall), audio a pezzi | Nessuna | Ci pensa la cache del browser |
 
 All'attivazione il service worker cancella le cache delle altre build. phase.rs ha un suo service worker, che la nostra build toglie (sezione 6.1): due service worker sullo stesso sito si contenderebbero le pagine.
@@ -505,7 +535,7 @@ Nell'app, su questo Mac, una foto si legge in 2-5 secondi; su un telefono non è
 
 **Milestone 4** (manca la prova su un telefono vero)
 
-- Provare presto la memoria su un telefono reale. Se non basta, dare all'iframe solo le regole delle carte in gioco: il picco scende di circa 0,4 GB (sezione 6.7). Il workflow potrebbe dividere `card-data.json` in parti, così l'app scarica solo quelle che servono. Va deciso come consegnarle, perché la UI legge sempre `/phase/card-data.json`.
+- Provare la memoria su un telefono reale, con la procedura di [PROFILING.md](PROFILING.md). Il motore riceve già solo le carte della partita (sezione 6.8); sul Mac ora pesa soprattutto il motore stesso (sezione 6.7).
 - Librerie più corte (20 carte invece di 99) dimezzerebbero il tempo di ogni lettura dello stato, da 14 a 6 ms su questo Mac. Il formato pretende però mazzi da 100, quindi le carte in più andrebbero tolte dopo l'avvio.
 - Installare la PWA richiede https: `npm run dev` aperto dal telefono sulla rete di casa non basta, per questo c'è `npm run phone` (sezione 11).
 

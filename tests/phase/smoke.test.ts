@@ -80,6 +80,8 @@ async function tap(page: Page, target: Locator, happened: () => Promise<boolean>
 test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti passano, lo stack si risolve", async (players) => {
   const page = await openBuilder(PHONE);
   expect(await page.locator("main").textContent()).toContain(version.commit.slice(0, 7));
+  const downloaded: string[] = []; // anche dai worker
+  page.on("request", (request) => downloaded.push(new URL(request.url()).pathname));
 
   await page.getByRole("combobox", { name: "Giocatori" }).selectOption(String(players));
   for (const [seat, name] of COMMANDERS.slice(0, players).entries()) await add(page, seat, "Command Zone", name);
@@ -127,6 +129,9 @@ test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti pass
 
   await acting(P1, 60_000);
   await phase.locator('img[src*="cards.scryfall.io"]').first().waitFor({ state: "attached" });
+  // Regole e immagini arrivano solo per le carte della partita: i file completi sono più di 140 MB.
+  expect(downloaded.filter((file) => /^\/phase\/(card|scryfall)-data\.json$/.test(file))).toEqual([]);
+  expect(downloaded.filter((file) => file.startsWith("/card-shards/")).length).toBeGreaterThan(players);
   const { objects } = await savedState(page);
   const named = (name: string): number => Object.values<Json>(objects).find((object) => object.name === name).id;
   const [bolt, counter, bears] = [named("Lightning Bolt"), named("Counterspell"), named("Grizzly Bears")];
