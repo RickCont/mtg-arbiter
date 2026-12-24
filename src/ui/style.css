@@ -268,25 +268,51 @@ option {
 }
 
 /* Le carte trovate in una foto, su due colonne se c'è posto: si tocca una carta per sceglierla o scartarla. */
-/* La fotocamera: l'anteprima più grande che sta sullo schermo, i comandi accanto. */
+/* La fotocamera: il riquadro quasi a tutto schermo, l'anteprima nello spazio accanto ai comandi. */
+dialog:has(.camera) {
+  width: calc(100vw - 12px);
+  max-width: none;
+  height: calc(100dvh - 12px);
+  max-height: none;
+}
+
+dialog:has(.camera) .popup {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  height: 100%;
+  padding: 6px 10px 10px;
+}
+
 .camera {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 10px;
+  min-height: 0;
 }
 
 .camera video {
-  display: block;
-  max-width: calc(100vw - 200px);
-  max-height: calc(100dvh - 120px); /* il titolo e i margini del riquadro */
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
   border-radius: 8px;
   background: #000;
+  object-fit: contain;
+}
+
+@media (orientation: portrait) {
+  .camera {
+    flex-direction: column;
+  }
+
+  .camera-actions {
+    grid-auto-flow: column;
+  }
 }
 
 .camera .hint {
-  max-width: 320px;
+  flex: 1;
+  max-width: 420px;
 }
 
 .camera-actions {
