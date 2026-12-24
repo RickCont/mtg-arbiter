@@ -86,7 +86,7 @@ describe("carte", () => {
     expect(removeCard(board, 1).players[1]!.zones.battlefield.map((card) => card.id)).toEqual([2]);
   });
 
-  test("le carte in attesa stanno fuori dalle zone", () => {
+  test("le carte del pool stanno fuori dalle zone", () => {
     const candidate = (matchedCardId: string) => ({ matchedCardId, confidence: 1 });
     const board = addToPool(addToPool(addToPool(newBoard(), candidate("a")), candidate("b")), candidate("a"));
     expect(removeFromPool(board, 0).pool).toEqual([candidate("b"), candidate("a")]);

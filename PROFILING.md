@@ -66,7 +66,7 @@ Ogni 2 secondi stampa la memoria (PSS, in KB) dei processi del browser. Quello d
 2. toccare **Avvia simulazione** e aspettare il tavolo pronto;
 3. fare qualche azione: lanciare una magia, passare la priorità;
 4. **Modifica board**, poi di nuovo **Avvia simulazione**;
-5. leggere una foto con il pulsante della fotocamera, accanto ad **Avvia simulazione**.
+5. leggere una foto con il pulsante della fotocamera, accanto al campo di ricerca.
 
 Poi Ctrl+C. In `memoria.txt` restano tutte le misure: per ogni passo serve il valore più alto del processo della pagina.
 

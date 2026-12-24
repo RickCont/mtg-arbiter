@@ -46,7 +46,7 @@ test("trova le carte di un tavolo, anche storte e capovolte, e non le parole del
   ]);
   expect(cards.filter(({ chosen }) => !chosen)).toEqual([{ name: "Vigilance ?", chosen: false }]);
 
-  await press(page, "Metti in attesa 7 carte");
+  await press(page, "Metti 7 carte nel pool");
   expect(await waiting(page).locator("button:first-child").count()).toBe(7);
   await page.context().close();
 });

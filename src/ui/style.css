@@ -156,25 +156,10 @@ option {
   flex: 0 1 auto;
 }
 
-.top-bar .actions {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  margin-left: auto;
-}
-
 .top-bar .primary {
+  flex: none;
+  margin-left: auto;
   padding: 0 16px;
-}
-
-.top-bar .photo {
-  display: grid;
-  place-items: center;
-}
-
-.photo .icon {
-  width: 18px;
-  height: 18px;
 }
 
 .builder aside {
@@ -191,9 +176,27 @@ option {
   flex: none;
 }
 
+/* Il campo di ricerca, con accanto il pulsante della foto. */
+.search {
+  display: flex;
+  gap: 4px;
+}
+
 .builder aside input {
-  width: 100%;
-  padding: 0 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px 0 10px; /* a 844px il segnaposto sta tutto, accanto al pulsante della foto */
+}
+
+.search .photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.photo .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .builder aside footer {

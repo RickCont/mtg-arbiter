@@ -1,4 +1,4 @@
-// Le carte da una foto: si controllano in un elenco, e quelle scelte vanno in attesa. Il lettore delle foto è finto
+// Le carte da una foto: si controllano in un elenco, e quelle scelte vanno nel pool. Il lettore delle foto è finto
 // e trova in ogni foto le righe decise dal test; il riconoscimento dei nomi usa il catalogo vero. Il lettore vero
 // lo prova tests/phase/photo.test.ts.
 import type { Page } from "playwright-core";
@@ -37,7 +37,7 @@ const foundCards = (page: Page) =>
   found(page).evaluateAll((buttons) => buttons.map((button) => `${button.querySelector("span")!.textContent}${button.ariaPressed === "true" ? "*" : ""}`));
 const waitingCards = (page: Page) => waiting(page).locator("button:first-child").allTextContents();
 
-test("le carte trovate si controllano, e quelle scelte vanno in attesa", async () => {
+test("le carte trovate si controllano, e quelle scelte vanno nel pool", async () => {
   const page = await openBuilder();
   await photograph(page, TABLE);
   await dialog(page, "Carte nella foto: 4").waitFor();
@@ -49,7 +49,7 @@ test("le carte trovate si controllano, e quelle scelte vanno in attesa", async (
   await found(page).nth(2).tap();
   await found(page).nth(0).tap();
   expect(await foundCards(page)).toEqual(["Sol Ring", "Lightning Bolt*", "Vigilance ?*", "Divine Verdict ?"]);
-  await press(page, "Metti in attesa 2 carte");
+  await press(page, "Metti 2 carte nel pool");
   expect(await waitingCards(page)).toEqual(["Lightning Bolt", "Vigilance"]);
   await zone(page, "Battlefield").tap();
   await zone(page, "Battlefield").tap();
@@ -72,12 +72,12 @@ test("su ogni schermo l'elenco scorre dentro il riquadro, e il pulsante resta a 
   const many = Array.from({ length: 12 }, (_, i) => line(["Sol Ring", "Arcane Signet", "Command Tower"][i % 3]!, 100 * i));
   for (const viewport of [PHONE, { width: 750, height: 340 }, { width: 390, height: 844 }]) {
     const page = await openBuilder(viewport);
-    // In verticale l'avviso di girare il telefono copre la barra in alto, con il pulsante della foto: prima si chiude.
+    // In verticale l'avviso di girare il telefono copre l'angolo in alto a sinistra, con il pulsante della foto: prima si chiude.
     if (viewport.height > viewport.width) await press(page, "Ok");
     await photograph(page, many);
     await dialog(page, "Carte nella foto: 12").waitFor();
     expect(await layoutProblems(page)).toEqual([]);
-    await press(page, "Metti in attesa 12 carte");
+    await press(page, "Metti 12 carte nel pool");
     expect(await waitingCards(page)).toHaveLength(12);
     await page.context().close();
   }

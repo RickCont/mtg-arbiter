@@ -15,7 +15,7 @@ const player = (page: Page, seat: number) => tabs(page).nth(seat - 1).tap();
 /** Scrive come si farebbe a mano, un tasto alla volta e senza toccare prima il campo. */
 const type = (page: Page, text: string) => page.keyboard.type(text);
 
-/** Le carte in attesa, con un asterisco su quella che andrà nella prossima zona toccata. */
+/** Le carte del pool, con un asterisco su quella che andrà nella prossima zona toccata. */
 const waitingCards = (page: Page) =>
   waiting(page).locator("button:first-child").evaluateAll((cards) => cards.map((card) => `${card.textContent}${card.ariaPressed === "true" ? "*" : ""}`));
 
@@ -115,7 +115,7 @@ test("se si tocca prima la zona, le carte scelte ci vanno direttamente", async (
   await page.context().close();
 });
 
-test("con una carta in attesa le carte sul board non rubano il tocco, e si può lasciarla per usarle", async () => {
+test("con una carta nel pool le carte sul board non rubano il tocco, e si può lasciarla per usarle", async () => {
   let board = newBoard();
   for (let i = 0; i < 24; i++) board = placeCard(board, ISLAND, 0, "battlefield");
   const page = await openBuilder(PHONE, board);
@@ -127,7 +127,7 @@ test("con una carta in attesa le carte sul board non rubano il tocco, e si può 
   await type(page, "counterspell\n");
   await waiting(page).getByRole("button", { name: "Counterspell", exact: true }).tap();
   expect(await waitingCards(page)).toEqual(["Counterspell"]);
-  expect(await hint(page)).toBe("Tocca una carta in attesa, poi la sua zona.");
+  expect(await hint(page)).toBe("Tocca una carta del pool, poi la sua zona.");
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   expect(await page.getByRole("dialog", { name: "Island" }).isVisible()).toBe(true);
   await page.context().close();

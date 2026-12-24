@@ -15,14 +15,14 @@ interface Props {
   reader: PhotoReader;
   /** Undefined finché non è pronto: senza, i nomi letti non si riconoscono. */
   catalog: CardCatalog | undefined;
-  /** La zona scelta nel Builder, per esempio "Battlefield di P1": le carte vanno lì invece che in attesa. */
+  /** La zona scelta nel Builder, per esempio "Battlefield di P1": le carte vanno lì invece che nel pool. */
   destination: string | undefined;
   onFound: (cards: CardCandidate[]) => void;
 }
 
 /**
  * Riconosce le carte in una foto, scattata al momento o presa dalla galleria. Le carte trovate si controllano in un
- * elenco, e quelle scelte finiscono nella zona scelta, o in attesa come quelle cercate per nome. La foto non lascia il telefono.
+ * elenco, e quelle scelte finiscono nella zona scelta, o nel pool come quelle cercate per nome. La foto non lascia il telefono.
  */
 export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
   const input = useRef<HTMLInputElement>(null);
@@ -127,7 +127,7 @@ function Found({ catalog, found, chosen, destination, onChoose, onConfirm, onClo
       <button type="button" className="primary" disabled={count === 0} onClick={onConfirm}>
         {destination
           ? `Metti ${count === 1 ? "1 carta" : `${count} carte`} in ${destination}`
-          : count === 1 ? "Metti in attesa 1 carta" : `Metti in attesa ${count} carte`}
+          : count === 1 ? "Metti 1 carta nel pool" : `Metti ${count} carte nel pool`}
       </button>
     </Popup>
   );

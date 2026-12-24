@@ -9,7 +9,7 @@ export interface BoardState {
   /** Posto di chi ha il turno. */
   readonly activePlayer: number;
   readonly phase: Phase;
-  /** Le carte in attesa di una zona. Non fanno parte del board da simulare. */
+  /** Il pool: le carte che aspettano una zona. Non fanno parte del board da simulare. */
   readonly pool: readonly CardCandidate[];
   /** Id della prossima carta messa sul board. */
   readonly nextCard: number;
@@ -151,7 +151,7 @@ export function updateCard(board: BoardState, id: number, change: Partial<Pick<C
     changeZone(player, from.zone, player.zones[from.zone].map((card) => (card.id === id ? { ...card, ...change } : card))));
 }
 
-// --- Carte in attesa ---
+// --- Pool ---
 
 export const addToPool = (board: BoardState, candidate: CardCandidate): BoardState => ({ ...board, pool: [...board.pool, candidate] });
 

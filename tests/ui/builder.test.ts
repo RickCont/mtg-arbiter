@@ -72,7 +72,7 @@ test("In verticale un avviso chiede di ruotare il telefono, senza impedire di us
   await page.context().close();
 });
 
-test.concurrent.each(SCREENS)("ricerca, carte in attesa e riquadri stanno in $width x $height", async (viewport) => {
+test.concurrent.each(SCREENS)("ricerca, pool e riquadri stanno in $width x $height", async (viewport) => {
   const page = await openBuilder(viewport, crowdedBoard(4));
   for (let i = 0; i < 8; i++) {
     await searchField(page).fill("asmoranomardicadaistinaculdacar");

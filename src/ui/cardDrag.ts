@@ -8,7 +8,7 @@ const SLOP = 8;
 /** Quanto restare, con la carta, sopra la scheda di un giocatore per passare alle sue zone. */
 const SWITCH_MS = 500;
 
-/** Una carta già in una zona, o una carta in attesa. */
+/** Una carta già in una zona, o una carta del pool. */
 export type DragSource = { kind: "board"; id: number } | { kind: "pool"; index: number };
 
 export interface Dragging {
@@ -37,7 +37,7 @@ function under(x: number, y: number): { zone: Zone | null; seat: number | null }
 /**
  * Trascinare una carta tenendola premuta, fino alla zona dove spostarla. Il tocco breve resta quello di sempre, e
  * lo scorrimento delle liste pure: si prende la carta solo se il dito resta fermo. Le stesse cose si fanno anche a
- * tocchi, con Sposta e con le carte in attesa.
+ * tocchi, con Sposta e con le carte del pool.
  */
 export function useCardDrag(handlers: Handlers) {
   const [dragging, setDragging] = useState<Dragging | null>(null);

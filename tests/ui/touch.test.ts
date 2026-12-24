@@ -73,7 +73,7 @@ test("un tocco breve apre ancora la carta, e un dito che si muove subito non la 
   await page.context().close();
 });
 
-test("anche le carte in attesa si trascinano nella loro zona", async () => {
+test("anche le carte del pool si trascinano nella loro zona", async () => {
   const page = await openBuilder(undefined, addToPool(newBoard(), { matchedCardId: JACE.id, confidence: 1 }));
   await finger(page, waiting(page).getByRole("button", { name: "Jace Beleren", exact: true }), [{ to: zone(page, "Command Zone").target }]);
   expect(await zone(page, "Command Zone").cards()).toEqual(["Jace Beleren, comandante, segnalini 3"]);

@@ -512,7 +512,7 @@ In verticale il Builder è largo circa 550 px: su un telefono il browser allarga
 
 ## 12. Carte da una foto
 
-La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante con la fotocamera ("Da una foto"), nella barra in alto accanto ad Avvia simulazione, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno in attesa, come quelle cercate per nome. Se prima si è toccata una zona, come per le carte cercate, vanno direttamente lì. La foto non lascia il telefono.
+La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante con la fotocamera ("Da una foto"), accanto al campo di ricerca, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno nel pool, come quelle cercate per nome. Se prima si è toccata una zona, come per le carte cercate, vanno direttamente lì. La foto non lascia il telefono.
 
 | Parte | Dove | Cosa fa |
 |---|---|---|

@@ -16,10 +16,10 @@ interface Props {
   onRemove: (index: number) => void;
 }
 
-/** Le carte in attesa di una zona, da qualunque parte arrivino. */
+/** Il pool: le carte che aspettano una zona, da qualunque parte arrivino. */
 export function CardPool({ candidates, catalog, held, draggable, onHold, onRemove }: Props) {
   return (
-    <ul className="pool" aria-label="Carte in attesa">
+    <ul className="pool" aria-label="Pool">
       {candidates.map((candidate, i) => {
         const name = nameOf(candidate, catalog);
         return (

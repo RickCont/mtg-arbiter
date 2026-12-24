@@ -39,7 +39,7 @@ export const tabs = (page: Page) => page.getByRole("navigation", { name: "Giocat
 export const selected = (page: Page) => page.locator('nav [aria-current="true"] strong').textContent();
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).tap();
 export const searchField = (page: Page) => page.getByRole("combobox", { name: "Cerca una carta" });
-export const waiting = (page: Page) => page.getByRole("list", { name: "Carte in attesa" });
+export const waiting = (page: Page) => page.getByRole("list", { name: "Pool" });
 
 /** Una zona del giocatore selezionato. */
 export function zone(page: Page, name: string) {

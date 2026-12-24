@@ -1,4 +1,4 @@
-import type { KeyboardEvent, Ref } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import type { CardInfo } from "../domain/card.ts";
 import { keepFocus } from "./keepFocus.ts";
 import { ManaCost } from "./ManaCost.tsx";
@@ -13,10 +13,12 @@ interface Props {
   onText: (text: string) => void;
   onHighlight: (index: number) => void;
   onPick: (card: CardInfo) => void;
+  /** Altri comandi, accanto al campo. */
+  children?: ReactNode;
 }
 
 /** Il campo di ricerca con i suoi risultati: frecce per scorrere, Invio per scegliere. */
-export function CardSearch({ ref, disabled, text, results, highlighted, onText, onHighlight, onPick }: Props) {
+export function CardSearch({ ref, disabled, text, results, highlighted, onText, onHighlight, onPick, children }: Props) {
   function onKeyDown(event: KeyboardEvent) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step && results.length > 0) {
@@ -31,12 +33,15 @@ export function CardSearch({ ref, disabled, text, results, highlighted, onText, 
 
   return (
     <>
-      <input
-        ref={ref} type="search" placeholder="Cerca una carta" aria-label="Cerca una carta" disabled={disabled}
-        role="combobox" aria-expanded={results.length > 0} aria-controls="results" aria-activedescendant={results.length > 0 ? `result-${highlighted}` : undefined}
-        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="enter"
-        value={text} onChange={(event) => onText(event.target.value)} onKeyDown={onKeyDown}
-      />
+      <div className="search">
+        <input
+          ref={ref} type="search" placeholder="Cerca carta" aria-label="Cerca una carta" disabled={disabled}
+          role="combobox" aria-expanded={results.length > 0} aria-controls="results" aria-activedescendant={results.length > 0 ? `result-${highlighted}` : undefined}
+          autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="enter"
+          value={text} onChange={(event) => onText(event.target.value)} onKeyDown={onKeyDown}
+        />
+        {children}
+      </div>
       {results.length > 0 && (
         <ul id="results" className="results" role="listbox" aria-label="Carte trovate" onMouseDown={keepFocus}>
           {results.map((card, i) => (

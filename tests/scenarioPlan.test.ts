@@ -116,7 +116,7 @@ test("il mana infinito, solo per chi lo ha", () => {
   expect(planScenario(setPlayerCount(board, 3)).infiniteMana).toEqual([1]); // P5 è in panchina
 });
 
-test("le carte in attesa e i giocatori in panchina non fanno parte del board da simulare", () => {
+test("le carte del pool e i giocatori in panchina non fanno parte del board da simulare", () => {
   let board = placeCard(newBoard(), KRENKO, 3, "battlefield");
   board = addToPool(setPlayerCount(board, 2), { matchedCardId: ISLAND.id, confidence: 1 });
   expect(planScenario(board)).toMatchObject({ players: 2, cards: [] });

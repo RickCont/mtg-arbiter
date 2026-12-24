@@ -31,14 +31,14 @@ interface Props {
 
 /**
  * Prepara il board, un giocatore alla volta: 4-5 insieme avrebbero comandi troppo piccoli da toccare.
- * La carta in sospeso (spostata, trovata o in attesa) va nella zona che si tocca. Se non ce n'è una,
+ * La carta in sospeso (spostata, trovata o nel pool) va nella zona che si tocca. Se non ce n'è una,
  * la zona toccata riceve direttamente le carte scelte da lì in poi, anche quelle di una foto.
- * Una carta tenuta premuta, sul board o in attesa, si trascina fino alla sua zona.
+ * Una carta tenuta premuta, sul board o nel pool, si trascina fino alla sua zona.
  */
 export function Builder({ board, catalog, catalogFailed, reader, engineVersion, hidden, onChange, onStart }: Props) {
   const [selected, setSelected] = useState(0);
   const [search, setSearch] = useState({ text: "", highlighted: 0 });
-  /** Quale carta in attesa va nella prossima zona toccata. Null se l'utente l'ha lasciata, per usare le carte sul board. */
+  /** Quale carta del pool va nella prossima zona toccata. Null se l'utente l'ha lasciata, per usare le carte sul board. */
   const [held, setHeld] = useState<number | null>(0);
   const [moving, setMoving] = useState<number | null>(null);
   const [destination, setDestination] = useState<Zone | null>(null);
@@ -80,7 +80,7 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
     setText("");
   }
 
-  /** Le carte riconosciute in una foto vanno nella zona scelta, se c'è, altrimenti in attesa come quelle cercate. */
+  /** Le carte riconosciute in una foto vanno nella zona scelta, se c'è, altrimenti nel pool come quelle cercate. */
   function addFound(cards: CardCandidate[]) {
     const known = (candidate: CardCandidate) => (destination ? catalog?.get(candidate.matchedCardId) : undefined);
     const waitingNow = cards.filter((candidate) => !known(candidate));
@@ -140,20 +140,20 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
     if (search.text.trim() && catalog) return "Nessuna carta con questo nome.";
     if (waitingInfo) return `Tocca la zona dove mettere ${waitingInfo.name}.`;
     if (waitingCard && catalog) return "phase.rs non conosce questa carta: toglila con ✕.";
-    if (board.pool.length > 0) return "Tocca una carta in attesa, poi la sua zona.";
+    if (board.pool.length > 0) return "Tocca una carta del pool, poi la sua zona.";
     if (destination) return `Le carte che scegli vanno in ${ZONE_NAMES[destination]} di ${seatName(seat)}. Tocca di nuovo per deselezionare.`;
     return "Puoi cercare o fotografare le carte. Una volta trovate vengono inserite nella zona selezionata, o lasciate nel pool.";
   }
 
   return (
     <div className="builder" hidden={hidden}>
-      <TopBar board={board} onChange={onChange} onStart={onStart}>
-        <PhotoScan reader={reader} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
-          onFound={addFound} />
-      </TopBar>
+      <TopBar board={board} onChange={onChange} onStart={onStart} />
       <aside>
         <CardSearch ref={input} disabled={!catalog} text={search.text} results={results} highlighted={search.highlighted}
-          onText={setText} onHighlight={(highlighted) => setSearch({ ...search, highlighted })} onPick={pick} />
+          onText={setText} onHighlight={(highlighted) => setSearch({ ...search, highlighted })} onPick={pick}>
+          <PhotoScan reader={reader} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
+            onFound={addFound} />
+        </CardSearch>
         {results.length === 0 && (
           <CardPool candidates={board.pool} catalog={catalog} held={waiting} draggable={poolDraggable} onHold={hold} onRemove={discard} />
         )}
