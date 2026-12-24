@@ -51,6 +51,8 @@ const DECK_SIZE = 100;
 const FILLER = "Wastes";
 /** Il formato pretende un comandante a testa: chi non l'ha scelto parte con questo, tolto subito dopo. */
 const PLACEHOLDER = "Kozilek, Butcher of Truth";
+/** Le carte che ogni partita usa mentre si costruisce, oltre a quelle del board. */
+export const BUILDING_CARDS = [FILLER, PLACEHOLDER];
 /** Si parte dal quinto turno di ciascuno: nei primi il motore applica regole che un board già sviluppato non si aspetta. */
 const ROUND = 5;
 /** Più risposte di così vuol dire che il motore gira a vuoto. */

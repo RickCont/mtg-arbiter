@@ -2,9 +2,13 @@
 // dalla UI sono sempre quelli di chi deve agire, invece che del posto 0. Le partite che la UI rilegge,
 // all'apertura e con l'Undo, tornano al motore senza i numeri rovinati da JavaScript.
 import * as engine from "@wasm/engine-upstream";
+import { serveGameCards } from "./gameCards";
 import { repairState } from "./stateJson";
 export * from "@wasm/engine-upstream";
 export { default } from "@wasm/engine-upstream";
+
+// Il worker del motore carica questo modulo prima di chiedere le regole delle carte: riceverà solo quelle della partita.
+serveGameCards(globalThis);
 
 type State = { derived?: { unique_authorized_submitter?: number } } | null;
 

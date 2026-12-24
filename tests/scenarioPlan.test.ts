@@ -39,7 +39,7 @@ test("le carte si creano in ordine di inserimento, qualunque sia il giocatore o 
     { type: "CreateCard", card: 3, data: { card_name: "Jace Beleren", owner: 1, zone: "Graveyard", run_etb: false } },
     { type: "CreateCard", card: 4, data: { card_name: "Island", owner: 0, zone: "Exile", run_etb: false } },
   ]);
-  expect(cards[2]).toEqual({ id: 3, name: "Jace Beleren", seat: 1, zone: "Graveyard", commander: false });
+  expect(cards[2]).toEqual({ id: 3, name: "Jace Beleren", oracleId: JACE.id, seat: 1, zone: "Graveyard", commander: false });
 });
 
 test("prima si creano tutte le carte, poi se ne imposta lo stato", () => {

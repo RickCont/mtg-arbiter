@@ -3,7 +3,11 @@
 import i18n from "@phase/i18n";
 import { GAME_MODE_TRAITS, useGameStore } from "@phase/stores/gameStore";
 import { useMultiplayerStore } from "@phase/stores/multiplayerStore";
+import { serveGameCards } from "./gameCards.ts";
 import type { SimulatorMessage } from "./messages.ts";
+
+// Le immagini delle carte le cerca la pagina, a partita aperta: solo quelle della partita.
+serveGameCards(globalThis);
 
 // Una partita locale prende il posto dallo store, come una online, invece di essere sempre il posto 0.
 Object.assign(GAME_MODE_TRAITS.local, { seat: "wire-assigned" });

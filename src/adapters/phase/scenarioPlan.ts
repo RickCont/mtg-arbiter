@@ -13,6 +13,8 @@ export interface Step {
 export interface PlannedCard {
   readonly id: number;
   readonly name: string;
+  /** Oracle id di Scryfall: dice quali dati delle carte servono alla partita. */
+  readonly oracleId: string;
   readonly seat: number;
   readonly zone: string;
   readonly commander: boolean;
@@ -98,7 +100,7 @@ export function planScenario(board: BoardState): ScenarioPlan {
     players: players.length,
     activePlayer,
     arrival: ARRIVALS[phase],
-    cards: cards.map(({ card, seat, zone, commander }) => ({ id: card.id, name: card.info.name, seat, zone: ENGINE_ZONES[zone], commander })),
+    cards: cards.map(({ card, seat, zone, commander }) => ({ id: card.id, name: card.info.name, oracleId: card.info.id, seat, zone: ENGINE_ZONES[zone], commander })),
     steps: [...placement, ...state],
     life: players.map(({ life }) => life),
     infiniteMana: players.flatMap(({ infiniteMana }, seat) => (infiniteMana ? [seat] : [])),

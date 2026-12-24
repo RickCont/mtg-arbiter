@@ -3,9 +3,12 @@
 // { app: impronta dei file dell'app, phase: build di phase.rs, files: i file dell'app da tenere subito }.
 const BUILD = __BUILD__;
 const APP = `app-${BUILD.app}`;
-/** La build di phase.rs (UI, motore, dati: più di 200 MB) si tiene man mano che serve, finché non cambia. */
+/**
+ * La build di phase.rs (UI, motore, dati delle carte) si tiene man mano che serve, finché non cambia. Dei dati delle
+ * carte si scaricano solo i file di quelle usate in una partita (card-shards).
+ */
 const PHASE = `phase-${BUILD.phase}`;
-const PHASE_FILES = /^\/(phase|audio)\/|^\/(cards\.json|logo\.webp)$/;
+const PHASE_FILES = /^\/(phase|audio|card-shards)\/|^\/(cards\.json|logo\.webp)$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(APP).then((cache) => cache.addAll(BUILD.files)).then(() => self.skipWaiting()));

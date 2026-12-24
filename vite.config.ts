@@ -4,13 +4,16 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { activeBuildDir } from "./scripts/phase/build-dir.ts";
 import { ensureCardIndex } from "./scripts/phase/card-index.ts";
+import { ensureCardShards } from "./scripts/phase/card-shards.ts";
 import { pwa } from "./scripts/pwa/plugin.ts";
 
 // La build di phase.rs contiene public/phase (la sua UI, il motore e i dati) e public/audio:
 // Vite le serve così come sono, all'indirizzo /phase/ e /audio/.
 const phase = activeBuildDir();
-if (existsSync(phase)) ensureCardIndex(phase);
-else console.warn("Manca la build di phase.rs: eseguire npm run setup:phase.");
+if (existsSync(phase)) {
+  ensureCardIndex(phase);
+  ensureCardShards(phase);
+} else console.warn("Manca la build di phase.rs: eseguire npm run setup:phase.");
 
 export default defineConfig({
   plugins: [react(), pwa({ phaseBuild: path.basename(phase) })],

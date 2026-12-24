@@ -1,8 +1,9 @@
 // Il motore di phase.rs in Node, con cui i test costruiscono un board e lo giocano.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { activeBuildDir } from "../../scripts/phase/build-dir.ts";
+import { assembleGameCards, type GameCards, SHARDS_DIR } from "../../src/adapters/phase/cardShards.ts";
 import { buildScenario } from "../../src/adapters/phase/scenarioBuilder.ts";
 import { planScenario } from "../../src/adapters/phase/scenarioPlan.ts";
 import { repairState } from "../../src/adapters/phase/simulator/stateJson.ts";
@@ -19,13 +20,34 @@ export const readJson = (file: string): Json => JSON.parse(readFileSync(file, "u
 const engineFile = (name: string) => path.join(SITE, "engine", name);
 export const wasm: Json = await import(/* @vite-ignore */ pathToFileURL(engineFile("engine_wasm.js")).href);
 wasm.initSync({ module: readFileSync(engineFile("engine_wasm_bg.wasm")) });
-wasm.load_card_database(readFileSync(path.join(SITE, "card-data.json")));
+
+/** Tutte le carte di phase.rs, come le caricava l'app prima di dividerle. */
+export const loadAllCards = () => wasm.load_card_database(readFileSync(path.join(SITE, "card-data.json")));
+loadAllCards();
+
+/** Le carte che l'app darebbe al motore per una partita con queste carte, lette dai file della build. */
+export function cardsFor(oracleIds: readonly string[]): GameCards {
+  const files = new Map<string, unknown>();
+  for (;;) {
+    const result = assembleGameCards(oracleIds, files);
+    if (!("missing" in result)) return result;
+    for (const file of result.missing) {
+      const shard = path.join(BUILD, "public", SHARDS_DIR, `${file}.json`);
+      files.set(file, existsSync(shard) ? readJson(shard) : {}); // come il 404 per il worker
+    }
+  }
+}
 
 export const state = (): Json => JSON.parse(wasm.export_game_state_json()).state;
 
-/** Prepara il board e lo riapre come farà la UI di phase.rs, dopo un passaggio per JavaScript. Il motore resta pronto a giocarlo. */
+/**
+ * Prepara il board con le sole carte che l'app gli darebbe, e lo riapre come farà la UI di phase.rs, dopo un
+ * passaggio per JavaScript. Il motore resta pronto a giocarlo, sempre con quelle carte.
+ */
 export function play(board: BoardState): Json {
-  const json = buildScenario(wasm, planScenario(board));
+  const plan = planScenario(board);
+  wasm.load_card_database(new TextEncoder().encode(cardsFor(plan.cards.map(({ oracleId }) => oracleId)).cards));
+  const json = buildScenario(wasm, plan);
   wasm.clear_game_state();
   wasm.restore_game_state(repairState(JSON.stringify(JSON.parse(json))));
   return state();
