@@ -1,13 +1,27 @@
 // Aggiunto in coda all'ingresso della UI di phase.rs: il posto locale segue chi deve agire, tutti hanno
-// il nome che hanno nel Builder, e l'app che ospita la partita sa a chi tocca.
+// il nome che hanno nel Builder, e l'app che ospita la partita sa a chi tocca. Gli import di un modulo si eseguono
+// prima del suo codice: questo modulo gira prima che la UI di phase.rs disegni qualcosa.
 import i18n from "@phase/i18n";
 import { GAME_MODE_TRAITS, useGameStore } from "@phase/stores/gameStore";
 import { useMultiplayerStore } from "@phase/stores/multiplayerStore";
+import { usePreferencesStore } from "@phase/stores/preferencesStore";
 import { serveGameCards } from "./gameCards.ts";
 import type { SimulatorMessage } from "./messages.ts";
+import { reduceMotion } from "./motion.ts";
 
 // Le immagini delle carte le cerca la pagina, a partita aperta: solo quelle della partita.
 serveGameCards(globalThis);
+
+// Per la batteria: niente animazioni continue, sempre.
+reduceMotion(window);
+
+// La prima volta su questo indirizzo anche musica spenta ed effetti al minimo. Si riaccendono nelle impostazioni di
+// phase.rs, che le ricorda.
+const DEFAULTS = "mtg-arbiter:phase-defaults";
+if (localStorage.getItem(DEFAULTS) === null) {
+  usePreferencesStore.setState({ musicMuted: true, vfxQuality: "minimal" });
+  localStorage.setItem(DEFAULTS, "1");
+}
 
 // Una partita locale prende il posto dallo store, come una online, invece di essere sempre il posto 0.
 Object.assign(GAME_MODE_TRAITS.local, { seat: "wire-assigned" });

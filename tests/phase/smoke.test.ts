@@ -132,6 +132,14 @@ test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti pass
   // Regole e immagini arrivano solo per le carte della partita: i file completi sono più di 140 MB.
   expect(downloaded.filter((file) => /^\/phase\/(card|scryfall)-data\.json$/.test(file))).toEqual([]);
   expect(downloaded.filter((file) => file.startsWith("/card-shards/")).length).toBeGreaterThan(players);
+  // Per la batteria: niente animazioni senza fine, né lo sfondo 3D; musica spenta ed effetti al minimo (simulator/motion.ts).
+  expect(await phase.locator("body").evaluate(() => ({
+    reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    endless: document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity).length,
+    // Lo sfondo 3D rende visibile la sua tela solo quando disegna (ArenaBackground.tsx).
+    scenes: [...document.querySelectorAll("canvas")].filter((canvas) => canvas.style.visibility === "visible").length,
+    preferences: (({ musicMuted, vfxQuality }) => ({ musicMuted, vfxQuality }))(JSON.parse(localStorage["phase-preferences"]).state),
+  }))).toEqual({ reduced: true, endless: 0, scenes: 0, preferences: { musicMuted: true, vfxQuality: "minimal" } });
   const { objects } = await savedState(page);
   const named = (name: string): number => Object.values<Json>(objects).find((object) => object.name === name).id;
   const [bolt, counter, bears] = [named("Lightning Bolt"), named("Counterspell"), named("Grizzly Bears")];

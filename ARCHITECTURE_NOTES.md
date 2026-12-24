@@ -268,7 +268,7 @@ L'app e phase.rs condividono localStorage e IndexedDB: le nostre chiavi devono a
 phase.rs ha una modalità `local` senza AI, ma la sua UI legge sempre la partita dal posto 0: al primo passaggio di priorità resta bloccata su P2. Due moduli nostri, in `src/adapters/phase/simulator/`, risolvono il problema:
 
 - `engine.ts` prende il posto di `@wasm/engine` e fa sì che stato e azioni legali letti dalla UI siano quelli di chi deve agire. Ripara anche gli stati che la UI fa rileggere al motore, all'apertura e con l'Undo (sezione 5.3);
-- `seat.ts` mantiene aggiornato il posto locale negli store della UI, dà a tutti i nomi P1-P6 del Builder e avvisa l'app che ospita la partita (6.4).
+- `seat.ts` mantiene aggiornato il posto locale negli store della UI, dà a tutti i nomi P1-P6 del Builder e avvisa l'app che ospita la partita (6.4). Spegne anche le animazioni (6.9).
 
 Chi deve agire lo dice il motore, nel campo `derived.unique_authorized_submitter` (`crates/engine/src/game/derived_views.rs:1766`). È stato provato con priorità, bersagli, attacchi e blocchi.
 
@@ -338,7 +338,9 @@ A partita ferma Android conta 465 MB a carico dell'app. Di questi, lo heap JavaS
 | Meno animazioni (`prefers-reduced-motion`) | 0% | sotto lo 0,5% | 2,5% |
 | Meno animazioni e musica spenta | 0% | sotto lo 0,5% | 2,0% |
 
-Gli effetti al minimo fermano solo lo sfondo 3D. La richiesta di meno animazioni, che phase.rs rispetta sia nel JavaScript sia nel CSS, ferma anche le pulsazioni e porta il consumo a quasi zero. La musica pesa poco.
+Gli effetti al minimo fermano solo lo sfondo 3D. La richiesta di meno animazioni, che phase.rs rispetta sia nel JavaScript sia nel CSS, ferma anche le pulsazioni e porta il consumo a quasi zero. La musica pesa poco. Da qui la scelta della sezione 6.9: meno animazioni sempre, musica spenta ed effetti al minimo all'inizio.
+
+**Il motore.** Il file è già compilato per occupare poco (`opt-level = 'z'`, LTO, un'unità di compilazione) e ottimizzato con `wasm-opt -Oz` da `scripts/build-wasm.sh` di phase.rs, che la nostra build su GitHub Actions esegue con binaryen installato: una seconda passata toglie lo 0,13%. Contiene anche l'IA e gli avversari LLM, che la nostra app non usa. Togliendo dal file le funzioni che esporta per loro e scartando il codice che resta irraggiungibile, si risparmiano 0,39 MB senza LLM e 1,0 MB (1,7%) senza IA né LLM: la stima è prudente, perché il codice raggiungibile solo dalla tabella delle funzioni indirette resta. Non vale una build modificata di phase.rs. La memoria del motore è quindi un costo dovuto alla sua dimensione, cioè alle regole di decine di migliaia di carte.
 
 ### 6.8 Solo le carte della partita
 
@@ -364,6 +366,17 @@ Limiti:
 
 - una carta mai usata richiede la rete, per scaricarne il file; il service worker conserva quelli già scaricati;
 - "scegli il nome di una carta" senza un elenco stampato (Pithing Needle, Meddling Mage) propone solo le carte caricate: il motore ricava i nomi dal database (`state.all_card_names`, `crates/engine/src/game/printed_cards.rs:1937`).
+
+### 6.9 Animazioni e musica
+
+Per la batteria (sezione 6.7) la UI di phase.rs gira sempre come su un dispositivo che chiede meno animazioni. Lo fa `simulator/motion.ts`, chiamato da `seat.ts` prima che la UI disegni:
+
+- `window.matchMedia` risponde come se `prefers-reduced-motion` fosse `reduce`: lo leggono framer-motion, lo sfondo 3D e una trentina di componenti;
+- nei fogli di stile, anche quelli caricati dopo, le regole `@media (prefers-reduced-motion: reduce)` valgono sempre e quelle `no-preference` mai.
+
+Le carte si spostano senza volare, i danni compaiono senza effetti, e niente si muove quando nessuno agisce. Non si può riaccendere dall'app: se servisse, basterebbe non chiamare `reduceMotion`.
+
+La prima volta su un indirizzo, `seat.ts` mette anche la musica spenta e gli effetti al minimo nelle preferenze di phase.rs, e lo ricorda in `mtg-arbiter:phase-defaults`. Chi li vuole li riaccende nelle impostazioni di phase.rs, che le conservano. Lo smoke test controlla tutte e quattro le cose.
 
 ## 7. CardCatalog: carte supportate
 
@@ -441,7 +454,8 @@ A ogni aggiornamento li controllano la compilazione e i test di `npm run update:
 | Partite salvate in IndexedDB | `client/src/services/gamePersistenceStore.ts:9` | smoke test |
 | Indirizzo `/game/:id?mode=local&players=N` | `client/src/App.tsx:156`, `client/src/pages/GamePage.tsx:368` | smoke test |
 | `config.js` | `client/index.html:50` | smoke test |
-| Preferenze | `client/src/stores/preferencesStore.ts:994` | smoke test |
+| Preferenze, comprese `musicMuted` e `vfxQuality` | `client/src/stores/preferencesStore.ts:994` | type-check, smoke test |
+| `prefers-reduced-motion` letto con `matchMedia` e in `@media` | `client/src/index.css`, `client/src/components/board/ArenaBackground.tsx` | smoke test |
 | Attributi `data-player-hud*` | `client/src/components/board/PlayerArea.tsx:773`, `client/src/components/hud/PlayerHud.tsx:271` | smoke test |
 | Attributi `data-action-button-panel`, `data-hand-card`, `data-hand-drawer-state` | `client/src/components/board/ActionButton.tsx:708`, `client/src/components/hand/MobileHandDrawer.tsx:114` | smoke test, `mobile.test.ts` |
 | `coverage-data.json`, `card-data.json` | `scripts/gen-card-data.sh` | contract test, `tests/phase/catalog.test.ts` |
@@ -489,7 +503,7 @@ In verticale il Builder è largo circa 550 px: su un telefono il browser allarga
 
 ## 12. Carte da una foto
 
-La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante "Da una foto", sotto la ricerca, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno in attesa, come quelle cercate per nome: l'unica cosa che la foto cambia nel Builder è il pool, come voleva il piano. La foto non lascia il telefono.
+La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante "Da una foto", sotto la ricerca, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno in attesa, come quelle cercate per nome. Se prima si è toccata una zona, come per le carte cercate, vanno direttamente lì. La foto non lascia il telefono.
 
 | Parte | Dove | Cosa fa |
 |---|---|---|

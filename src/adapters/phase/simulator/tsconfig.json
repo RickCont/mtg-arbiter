@@ -19,6 +19,7 @@
     "../../../../vendor/phase/client/src/adapter/engine-worker.ts",
     "../../../../vendor/phase/client/src/adapter/main-thread-engine.ts",
     "./engine.ts",
-    "./seat.ts"
+    "./seat.ts",
+    "./motion.ts"
   ]
 }
