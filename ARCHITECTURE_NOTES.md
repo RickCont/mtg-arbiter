@@ -1,6 +1,6 @@
 # Note di architettura: integrazione con phase.rs
 
-Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 5, con lo studio di fattibilità della 6 (sezione 14).
+Come l'app si collega a phase.rs, con i punti di contatto esatti e ciò che è stato provato. Scritte per la Milestone 0 di [PLAN.md](PLAN.md) e aggiornate fino alla 5, con la 6 nella sezione 14.
 
 I percorsi di codice sono relativi alla radice di phase.rs al commit `022f748` (23/12/2026); i numeri di riga valgono solo per quel commit. "Hot-seat" indica una partita in cui una sola persona gioca tutti i posti dallo stesso schermo. I posti sono P1-P6 nell'app e 0-5 nel motore.
 
