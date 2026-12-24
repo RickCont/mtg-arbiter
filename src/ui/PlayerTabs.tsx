@@ -8,7 +8,7 @@ interface Props {
   onSelect: (seat: number) => void;
 }
 
-/** Tutti i giocatori, sempre visibili: un tocco porta alle zone di uno di loro. */
+/** Tutti i giocatori, sempre visibili: un tocco porta alle zone di uno di loro, e così una carta trascinata e tenuta sopra. */
 export function PlayerTabs({ board, selected, onSelect }: Props) {
   return (
     <nav className="tabs" aria-label="Giocatori">
@@ -19,6 +19,7 @@ export function PlayerTabs({ board, selected, onSelect }: Props) {
           <button
             key={seat}
             type="button"
+            data-seat={seat}
             aria-current={seat === selected}
             aria-label={`${seatName(seat)}${active ? ", ha il turno" : ""}: ${life} punti vita, ${permanents} permanenti`}
             onMouseDown={keepFocus}

@@ -57,6 +57,17 @@ test("le carte trovate si controllano, e quelle scelte vanno in attesa", async (
   await page.context().close();
 });
 
+test("con una zona scelta, le carte della foto vanno direttamente lì", async () => {
+  const page = await openBuilder();
+  await zone(page, "Battlefield").tap();
+  await photograph(page, TABLE);
+  await dialog(page, "Carte nella foto: 4").waitFor();
+  await press(page, "Metti 2 carte in Battlefield di P1");
+  expect(await zone(page, "Battlefield").cards()).toEqual(["Sol Ring", "Lightning Bolt"]);
+  expect(await waitingCards(page)).toEqual([]);
+  await page.context().close();
+});
+
 test("su ogni schermo l'elenco scorre dentro il riquadro, e il pulsante resta a portata", async () => {
   const many = Array.from({ length: 12 }, (_, i) => line(["Sol Ring", "Arcane Signet", "Command Tower"][i % 3]!, 100 * i));
   for (const viewport of [PHONE, { width: 750, height: 340 }, { width: 390, height: 844 }]) {

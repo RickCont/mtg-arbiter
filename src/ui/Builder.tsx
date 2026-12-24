@@ -7,6 +7,7 @@ import type { PhotoReader } from "../ports/PhotoReader.ts";
 import { CardPool } from "./CardPool.tsx";
 import { CardPopup } from "./CardPopup.tsx";
 import { CardSearch } from "./CardSearch.tsx";
+import { type DragSource, useCardDrag } from "./cardDrag.ts";
 import { PhotoScan } from "./PhotoScan.tsx";
 import { ZONE_NAMES } from "./labels.ts";
 import { PlayerPanel } from "./PlayerPanel.tsx";
@@ -31,7 +32,8 @@ interface Props {
 /**
  * Prepara il board, un giocatore alla volta: 4-5 insieme avrebbero comandi troppo piccoli da toccare.
  * La carta in sospeso (spostata, trovata o in attesa) va nella zona che si tocca. Se non ce n'è una,
- * la zona toccata riceve direttamente le carte scelte da lì in poi.
+ * la zona toccata riceve direttamente le carte scelte da lì in poi, anche quelle di una foto.
+ * Una carta tenuta premuta, sul board o in attesa, si trascina fino alla sua zona.
  */
 export function Builder({ board, catalog, catalogFailed, reader, engineVersion, hidden, onChange, onStart }: Props) {
   const [selected, setSelected] = useState(0);
@@ -50,6 +52,7 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
   const waitingCard = waiting === null ? undefined : board.pool[waiting];
   const waitingInfo = waitingCard && catalog?.get(waitingCard.matchedCardId);
   const movingCard = moving === null ? undefined : findCard(board, moving)?.card;
+  const { dragging, draggable } = useCardDrag({ onDrop: drop, onSeat: setSelected });
 
   // Dopo aver toccato una zona si può scrivere subito la carta successiva, senza tornare sul campo.
   useEffect(() => {
@@ -77,11 +80,33 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
     setText("");
   }
 
-  /** Le carte riconosciute in una foto vanno in attesa, come quelle cercate. */
+  /** Le carte riconosciute in una foto vanno nella zona scelta, se c'è, altrimenti in attesa come quelle cercate. */
   function addFound(cards: CardCandidate[]) {
-    if (cards.length === 0) return;
-    onChange(cards.reduce(addToPool, board));
-    if (!waitingCard) setHeld(board.pool.length);
+    const known = (candidate: CardCandidate) => (destination ? catalog?.get(candidate.matchedCardId) : undefined);
+    const waitingNow = cards.filter((candidate) => !known(candidate));
+    const placed = cards.reduce((next, candidate) => {
+      const info = known(candidate);
+      return info ? placeCard(next, info, seat, destination!) : next;
+    }, board);
+    onChange(waitingNow.reduce(addToPool, placed));
+    if (waitingNow.length > 0 && !waitingCard) setHeld(board.pool.length);
+  }
+
+  function drop(source: DragSource, zone: Zone) {
+    setMoving(null);
+    if (source.kind === "board") {
+      const from = findCard(board, source.id);
+      if (from && (from.seat !== seat || from.zone !== zone)) onChange(moveCard(board, source.id, seat, zone));
+      return;
+    }
+    const info = catalog?.get(board.pool[source.index]!.matchedCardId);
+    if (!info) return;
+    onChange(placeCard(removeFromPool(board, source.index), info, seat, zone));
+    if (waiting !== null && source.index < waiting) setHeld(waiting - 1);
+  }
+
+  function poolDraggable(index: number, name: string) {
+    return catalog?.get(board.pool[index]!.matchedCardId) ? draggable({ kind: "pool", index }, name) : undefined;
   }
 
   function hold(index: number) {
@@ -126,9 +151,10 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
       <aside>
         <CardSearch ref={input} disabled={!catalog} text={search.text} results={results} highlighted={search.highlighted}
           onText={setText} onHighlight={(highlighted) => setSearch({ ...search, highlighted })} onPick={pick} />
-        <PhotoScan reader={reader} catalog={catalog} onFound={addFound} />
+        <PhotoScan reader={reader} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
+          onFound={addFound} />
         {results.length === 0 && (
-          <CardPool candidates={board.pool} catalog={catalog} held={waiting} onHold={hold} onRemove={discard} />
+          <CardPool candidates={board.pool} catalog={catalog} held={waiting} draggable={poolDraggable} onHold={hold} onRemove={discard} />
         )}
         <p className="hint" role="status">{hint()}</p>
         {movingCard && <button type="button" onClick={() => setMoving(null)}>Annulla</button>}
@@ -138,8 +164,10 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
         <PlayerTabs board={board} selected={seat} onSelect={setSelected} />
         <PlayerPanel board={board} seat={seat} onChange={onChange} />
         <Zones player={board.players[seat]!} awaiting={Boolean(movingCard ?? found ?? waitingInfo)} destination={destination}
+          dragOver={dragging ? dragging.over : undefined} draggable={(id, name) => draggable({ kind: "board", id }, name)}
           onZone={tapZone} onCard={(id, button) => setOpened({ id, button })} />
       </section>
+      {dragging && <div className="drag" style={{ left: dragging.x, top: dragging.y }} aria-hidden="true">{dragging.name}</div>}
       {opened && (
         <CardPopup board={board} id={opened.id} anchor={opened.button} onChange={onChange} onMove={() => setMoving(opened.id)} onClose={() => setOpened(null)} />
       )}

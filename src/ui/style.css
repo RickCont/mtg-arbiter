@@ -35,6 +35,7 @@ body {
   background: var(--background);
   color: var(--text);
   touch-action: manipulation; /* niente zoom sui tocchi ravvicinati */
+  -webkit-tap-highlight-color: transparent; /* il riquadro azzurro di Android sui tocchi: i pulsanti cambiano già colore */
 }
 
 button,
@@ -578,6 +579,37 @@ dialog::backdrop {
 
 .zones[data-awaiting="true"] .card {
   pointer-events: none;
+}
+
+/* Una carta trascinata: tutte le zone la ricevono, e quella sotto il dito si accende. */
+.zones[data-dragging="true"] .target {
+  border: 1px dashed var(--accent);
+}
+
+.zones [data-over="true"] .target {
+  background-color: var(--accent-soft);
+}
+
+.drag {
+  position: fixed;
+  z-index: 10;
+  max-width: 220px;
+  padding: 8px 12px;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% calc(-100% - 24px); /* sopra il dito, che non la copre */
+}
+
+.zones .card,
+.pool li button {
+  -webkit-touch-callout: none; /* niente menu di iOS sul tocco lungo */
 }
 
 .zones .battlefield {

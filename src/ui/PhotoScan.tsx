@@ -15,14 +15,16 @@ interface Props {
   reader: PhotoReader;
   /** Undefined finché non è pronto: senza, i nomi letti non si riconoscono. */
   catalog: CardCatalog | undefined;
+  /** La zona scelta nel Builder, per esempio "Battlefield di P1": le carte vanno lì invece che in attesa. */
+  destination: string | undefined;
   onFound: (cards: CardCandidate[]) => void;
 }
 
 /**
  * Riconosce le carte in una foto, scattata al momento o presa dalla galleria. Le carte trovate si controllano in un
- * elenco, e quelle scelte finiscono in attesa come quelle cercate per nome. La foto non lascia il telefono.
+ * elenco, e quelle scelte finiscono nella zona scelta, o in attesa come quelle cercate per nome. La foto non lascia il telefono.
  */
-export function PhotoScan({ reader, catalog, onFound }: Props) {
+export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState<Reading | null>(null);
 
@@ -74,7 +76,7 @@ export function PhotoScan({ reader, catalog, onFound }: Props) {
         </Popup>
       )}
       {reading && "found" in reading && (
-        <Found catalog={catalog} found={reading.found} chosen={reading.chosen} onClose={cancel}
+        <Found catalog={catalog} found={reading.found} chosen={reading.chosen} destination={destination} onClose={cancel}
           onChoose={(chosen) => setReading({ ...reading, chosen })} onConfirm={() => confirm(reading.found, reading.chosen)} />
       )}
       {reading && "error" in reading && (
@@ -90,13 +92,14 @@ interface FoundProps {
   catalog: CardCatalog | undefined;
   found: CardCandidate[];
   chosen: boolean[];
+  destination: string | undefined;
   onChoose: (chosen: boolean[]) => void;
   onConfirm: () => void;
   onClose: () => void;
 }
 
 /** Le carte trovate, dall'alto in basso nella foto: si tocca una carta per sceglierla o scartarla. */
-function Found({ catalog, found, chosen, onChoose, onConfirm, onClose }: FoundProps) {
+function Found({ catalog, found, chosen, destination, onChoose, onConfirm, onClose }: FoundProps) {
   const count = chosen.filter(Boolean).length;
   if (found.length === 0) {
     return (
@@ -122,7 +125,9 @@ function Found({ catalog, found, chosen, onChoose, onConfirm, onClose }: FoundPr
         })}
       </ul>
       <button type="button" className="primary" disabled={count === 0} onClick={onConfirm}>
-        {count === 1 ? "Metti in attesa 1 carta" : `Metti in attesa ${count} carte`}
+        {destination
+          ? `Metti ${count === 1 ? "1 carta" : `${count} carte`} in ${destination}`
+          : count === 1 ? "Metti in attesa 1 carta" : `Metti in attesa ${count} carte`}
       </button>
     </Popup>
   );
