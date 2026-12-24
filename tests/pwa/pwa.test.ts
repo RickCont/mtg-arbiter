@@ -87,9 +87,10 @@ test("Si installa come app a tutto schermo e in orizzontale e, appena installata
   expect(errors).toEqual([]);
   expect(JSON.parse(data!)).toMatchObject({ display: "standalone", orientation: "landscape", start_url: "/" });
 
-  // Alla prima visita il service worker scarica tutto, e solo allora si attiva.
-  const note = page.locator("footer .offline");
-  await expect.poll(() => note.textContent(), { timeout: 120_000 }).toBe("Funziona anche senza il computer");
+  // Alla prima visita il service worker scarica tutto, e solo allora si attiva: fino ad allora l'app resta coperta.
+  const download = page.getByRole("dialog", { name: "Preparo l'app" });
+  await download.waitFor();
+  await download.waitFor({ state: "detached", timeout: 120_000 });
   expect(await page.evaluate(() => navigator.serviceWorker.ready.then(({ active }) => active?.state))).toBe("activated");
   const cached: Record<string, string[]> = await page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async (name) =>
     [name.split("-")[0], (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname)] as const))));

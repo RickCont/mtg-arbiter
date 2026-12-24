@@ -66,13 +66,13 @@ Poi si apre `http://localhost:5173`. È pensata per un telefono in orizzontale: 
 Installare l'app e farla funzionare senza rete richiede https, che la rete di casa non dà. `npm run phone` costruisce l'app, la serve com'è e la pubblica con un tunnel temporaneo di Cloudflare: un indirizzo https a caso, valido finché il comando resta attivo.
 
 1. Sul computer avviare `npm run phone`. Dopo qualche secondo compaiono un codice QR e l'indirizzo, che finisce in `trycloudflare.com`.
-2. Sul telefono inquadrare il codice con la fotocamera, o scrivere l'indirizzo. L'app scarica dal computer tutto ciò che le serve: circa 74 MB, meglio il Wi-Fi, e 136 MB sul telefono. Sotto l'elenco delle carte dice a che punto è; quando scrive **Funziona anche senza il computer**, il computer non serve più, fino al prossimo aggiornamento.
+2. Sul telefono inquadrare il codice con la fotocamera, o scrivere l'indirizzo. L'app scarica dal computer tutto ciò che le serve: circa 74 MB, meglio il Wi-Fi, e 136 MB sul telefono. Finché non ha finito mostra una barra con la percentuale e non si usa; quando sparisce, il computer non serve più, fino al prossimo aggiornamento.
 3. Installare l'app:
    - **Android, Chrome:** menu ⋮, poi **Installa app** (o **Aggiungi a schermata Home**).
    - **iPhone, Safari:** pulsante Condividi, poi **Aggiungi alla schermata Home**.
 4. Aprirla dalla schermata Home: parte a tutto schermo, e su Android già in orizzontale. Su iPhone l'orientamento non si blocca: in verticale compare l'avviso "Ruota il telefono in orizzontale".
 5. Ripetere la prova a mano della sezione 3.
-6. Provare **Da una foto**, sotto la ricerca: fotografare alcune carte in inglese, da vicino e con buona luce. Le carte trovate compaiono in un elenco: quelle sicure sono già scelte, quelle con il punto interrogativo vanno controllate.
+6. Provare il pulsante con la fotocamera, in alto accanto ad **Avvia simulazione**: fotografare alcune carte in inglese, da vicino e con buona luce. Le carte trovate compaiono in un elenco: quelle sicure sono già scelte, quelle con il punto interrogativo vanno controllate.
 7. Con il comando fermo, o in modalità aereo, l'app gioca con qualunque carta e legge le foto. Le immagini delle carte arrivano da Scryfall: senza nessuna rete, quelle mai viste mancano.
 
 Ogni avvio di `npm run phone` dà un indirizzo nuovo, e per il telefono è un'altra app, con un board vuoto. Togliere dalla schermata Home quella vecchia non basta: i suoi dati, circa 140 MB, restano in Chrome, legati al suo indirizzo, e l'app nuova non può toccarli. Si cancellano da Chrome: **⋮** → **Impostazioni** → **Impostazioni sito** → **Tutti i siti**, poi l'indirizzo vecchio e **Cancella e reimposta**. Finché il comando è attivo, chiunque abbia l'indirizzo può aprire l'app (solo l'app: non il resto del computer). Si ferma con Ctrl+C.

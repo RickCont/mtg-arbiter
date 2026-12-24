@@ -54,8 +54,8 @@ export function PhotoScan({ reader, catalog, destination, onFound }: Props) {
 
   return (
     <>
-      <button type="button" className="photo" disabled={!catalog} onClick={() => input.current?.click()}>
-        <CameraIcon /> Da una foto
+      <button type="button" className="photo" aria-label="Da una foto" title="Da una foto" disabled={!catalog} onClick={() => input.current?.click()}>
+        <CameraIcon />
       </button>
       <input ref={input} type="file" accept="image/*" aria-label="Foto delle carte" hidden onChange={(event) => {
         const photo = event.target.files?.[0];

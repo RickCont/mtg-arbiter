@@ -19,9 +19,11 @@ interface Props {
   board: BoardState;
   onChange: (board: BoardState) => void;
   onStart: () => void;
+  /** Altri comandi, accanto ad Avvia simulazione. */
+  children?: ReactNode;
 }
 
-export function TopBar({ board, onChange, onStart }: Props) {
+export function TopBar({ board, onChange, onStart, children }: Props) {
   return (
     <header className="top-bar">
       <Choice label="Turno di" value={board.activePlayer} onChange={(seat) => onChange({ ...board, activePlayer: Number(seat) })}>
@@ -39,7 +41,10 @@ export function TopBar({ board, onChange, onStart }: Props) {
           <option key={count}>{count}</option>
         ))}
       </Choice>
-      <button type="button" className="primary" onClick={onStart}>Avvia simulazione</button>
+      <div className="actions">
+        {children}
+        <button type="button" className="primary" onClick={onStart}>Avvia simulazione</button>
+      </div>
     </header>
   );
 }

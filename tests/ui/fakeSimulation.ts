@@ -17,7 +17,9 @@ export const control: {
   lines: TextLine[];
   /** Dice alla copia finta sul dispositivo a che punto è. */
   offline: (state: OfflineState) => void;
-} = { gate: Promise.resolve(), lines: [], offline: (state) => { for (const listener of offlineListeners) listener(state); } };
+  /** Quante volte l'app ha chiesto di riprovare il download. */
+  retries: number;
+} = { gate: Promise.resolve(), lines: [], offline: (state) => { for (const listener of offlineListeners) listener(state); }, retries: 0 };
 
 const offlineListeners = new Set<(state: OfflineState) => void>();
 /** La copia dell'app sul dispositivo: non sa niente finché un test non usa control.offline. */
@@ -26,6 +28,7 @@ export const fakeOffline: OfflineCopy = {
     offlineListeners.add(listener);
     return () => offlineListeners.delete(listener);
   },
+  retry: () => { control.retries += 1; },
 };
 
 /** Legge in ogni foto le righe di control.lines. */

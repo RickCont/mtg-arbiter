@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from "react";
-import { type Card, isCommander, type Player, type Zone, ZONES } from "../domain/board.ts";
+import { type Card, isCommander, type Player, type Zone } from "../domain/board.ts";
 import { CrownIcon, SickIcon, TapIcon } from "./icons.tsx";
 import { keepFocus } from "./keepFocus.ts";
 import { ZONE_NAMES } from "./labels.ts";
@@ -29,6 +29,9 @@ function CardButton({ card, commander, drag, onOpen }: CardProps) {
   );
 }
 
+/** Nell'ordine in cui si vedono, in quattro colonne: Command Zone ed Exile dividono l'ultima. */
+const LAYOUT: readonly Zone[] = ["battlefield", "graveyard", "hand", "command", "exile"];
+
 interface Props {
   player: Player;
   /** C'è una carta da mettere: qualunque punto di una zona la riceve, anche sopra le altre carte. */
@@ -45,7 +48,7 @@ interface Props {
 export function Zones({ player, awaiting, destination, dragOver, draggable, onZone, onCard }: Props) {
   return (
     <div className="zones" data-awaiting={awaiting} data-dragging={dragOver !== undefined}>
-      {ZONES.map((zone) => (
+      {LAYOUT.map((zone) => (
         <section key={zone} className={zone} aria-label={ZONE_NAMES[zone]} data-zone={zone} data-over={zone === dragOver}>
           <button type="button" className="target" aria-label={`Metti in ${ZONE_NAMES[zone]}`} aria-pressed={zone === destination}
             onMouseDown={keepFocus} onClick={() => onZone(zone)} />

@@ -79,7 +79,8 @@ async function tap(page: Page, target: Locator, happened: () => Promise<boolean>
 
 test.each([4, 5])("Milestone 3 con %i giocatori: istantaneo, counter, tutti passano, lo stack si risolve", async (players) => {
   const page = await openBuilder(PHONE);
-  expect(await page.locator("main").textContent()).toContain(version.commit.slice(0, 7));
+  const date = new Date(version.date).toLocaleDateString("it-IT", { timeZone: "UTC" });
+  expect(await page.locator("aside footer").textContent()).toBe(`Simulatore aggiornato al ${date}`);
   const downloaded: string[] = []; // anche dai worker
   page.on("request", (request) => downloaded.push(new URL(request.url()).pathname));
 

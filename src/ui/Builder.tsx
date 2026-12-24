@@ -3,12 +3,10 @@ import { addToPool, type BoardState, findCard, moveCard, placeCard, removeFromPo
 import type { CardCandidate, CardInfo } from "../domain/card.ts";
 import type { EngineVersion } from "../domain/engineVersion.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
-import type { OfflineCopy } from "../ports/OfflineCopy.ts";
 import type { PhotoReader } from "../ports/PhotoReader.ts";
 import { CardPool } from "./CardPool.tsx";
 import { CardPopup } from "./CardPopup.tsx";
 import { CardSearch } from "./CardSearch.tsx";
-import { OfflineNote } from "./OfflineNote.tsx";
 import { type DragSource, useCardDrag } from "./cardDrag.ts";
 import { PhotoScan } from "./PhotoScan.tsx";
 import { ZONE_NAMES } from "./labels.ts";
@@ -26,7 +24,6 @@ interface Props {
   catalogFailed: boolean;
   reader: PhotoReader;
   engineVersion: EngineVersion;
-  offline?: OfflineCopy;
   hidden: boolean;
   onChange: (board: BoardState) => void;
   onStart: () => void;
@@ -38,7 +35,7 @@ interface Props {
  * la zona toccata riceve direttamente le carte scelte da lì in poi, anche quelle di una foto.
  * Una carta tenuta premuta, sul board o in attesa, si trascina fino alla sua zona.
  */
-export function Builder({ board, catalog, catalogFailed, reader, engineVersion, offline, hidden, onChange, onStart }: Props) {
+export function Builder({ board, catalog, catalogFailed, reader, engineVersion, hidden, onChange, onStart }: Props) {
   const [selected, setSelected] = useState(0);
   const [search, setSearch] = useState({ text: "", highlighted: 0 });
   /** Quale carta in attesa va nella prossima zona toccata. Null se l'utente l'ha lasciata, per usare le carte sul board. */
@@ -144,26 +141,26 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
     if (waitingInfo) return `Tocca la zona dove mettere ${waitingInfo.name}.`;
     if (waitingCard && catalog) return "phase.rs non conosce questa carta: toglila con ✕.";
     if (board.pool.length > 0) return "Tocca una carta in attesa, poi la sua zona.";
-    if (destination) return `Le carte che scegli vanno in ${ZONE_NAMES[destination]} di ${seatName(seat)}. Tocca di nuovo la zona per smettere.`;
-    return "Scrivi 3-4 lettere, poi tocca la zona dove mettere la carta. Se tocchi prima la zona, ci vanno tutte le carte che scegli.";
+    if (destination) return `Le carte che scegli vanno in ${ZONE_NAMES[destination]} di ${seatName(seat)}. Tocca di nuovo per deselezionare.`;
+    return "Puoi cercare o fotografare le carte. Una volta trovate vengono inserite nella zona selezionata, o lasciate nel pool.";
   }
 
   return (
     <div className="builder" hidden={hidden}>
-      <TopBar board={board} onChange={onChange} onStart={onStart} />
+      <TopBar board={board} onChange={onChange} onStart={onStart}>
+        <PhotoScan reader={reader} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
+          onFound={addFound} />
+      </TopBar>
       <aside>
         <CardSearch ref={input} disabled={!catalog} text={search.text} results={results} highlighted={search.highlighted}
           onText={setText} onHighlight={(highlighted) => setSearch({ ...search, highlighted })} onPick={pick} />
-        <PhotoScan reader={reader} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
-          onFound={addFound} />
         {results.length === 0 && (
           <CardPool candidates={board.pool} catalog={catalog} held={waiting} draggable={poolDraggable} onHold={hold} onRemove={discard} />
         )}
         <p className="hint" role="status">{hint()}</p>
         {movingCard && <button type="button" onClick={() => setMoving(null)}>Annulla</button>}
-        <footer>
-          {offline && <OfflineNote copy={offline} />}
-          phase.rs {engineVersion.commit.slice(0, 7)} del {new Date(engineVersion.date).toLocaleDateString("it-IT", { timeZone: "UTC" })}
+        <footer title={`phase.rs ${engineVersion.commit.slice(0, 7)}`}>
+          Simulatore aggiornato al {new Date(engineVersion.date).toLocaleDateString("it-IT", { timeZone: "UTC" })}
         </footer>
       </aside>
       <section className="board" aria-label="Board">

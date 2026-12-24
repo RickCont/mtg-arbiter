@@ -72,6 +72,8 @@ test("su ogni schermo l'elenco scorre dentro il riquadro, e il pulsante resta a 
   const many = Array.from({ length: 12 }, (_, i) => line(["Sol Ring", "Arcane Signet", "Command Tower"][i % 3]!, 100 * i));
   for (const viewport of [PHONE, { width: 750, height: 340 }, { width: 390, height: 844 }]) {
     const page = await openBuilder(viewport);
+    // In verticale l'avviso di girare il telefono copre la barra in alto, con il pulsante della foto: prima si chiude.
+    if (viewport.height > viewport.width) await press(page, "Ok");
     await photograph(page, many);
     await dialog(page, "Carte nella foto: 12").waitFor();
     expect(await layoutProblems(page)).toEqual([]);

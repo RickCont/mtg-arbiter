@@ -11,7 +11,7 @@ export type WorkerAnswer = { state: string; cards: GameCards } | { problems: rea
 const url = (file: string) => new URL(file, location.origin).href;
 
 /** Il computer che serve l'app non risponde, o non c'è rete. */
-const OFFLINE = "Questa carta non è ancora sul telefono, e il computer non risponde. L'app scarica tutte le carte quando la si apre con npm run phone attivo: fino a quando, sotto l'elenco delle carte, dice che funziona anche senza il computer.";
+const OFFLINE = "Questa carta non è ancora sul telefono, e il computer non risponde. L'app scarica tutte le carte alla prima apertura, con npm run phone attivo sul computer: va lasciata aperta finché la barra di caricamento non sparisce.";
 
 /**
  * Un file dei dati delle carte, compresso. Il service worker li scarica tutti all'installazione dell'app, quindi la rete

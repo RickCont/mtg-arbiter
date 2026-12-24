@@ -496,7 +496,7 @@ La cartella `public` di Vite è la build di phase.rs, quindi manifest, icone e s
 | Carte (`/cards.json`, `/card-shards/`) | Cache `cards-<impronta>` | All'installazione, i 16 pacchetti, divisi nei 4097 file e tenuti compressi. L'impronta è quella dei file preparati sul computer, che possono cambiare senza che cambi la build di phase.rs |
 | Immagini delle carte (Scryfall), musica a pezzi | Nessuna | Ci pensa la cache del browser |
 
-L'installazione del service worker finisce solo quando ha tutto: circa 136 MB, 74 trasferiti con la compressione di Cloudflare. Se si interrompe, quello che è arrivato resta, e alla prossima apertura con il computer acceso riprende dal resto. Mentre scarica dice alle pagine a che punto è, e il Builder lo mostra sotto l'elenco delle carte (`src/adapters/pwa/serviceWorkerCopy.ts`, `src/ui/OfflineNote.tsx`): "Funziona anche senza il computer" quando ha finito. La pagina chiede al browser di non togliere i dati del sito quando manca spazio (`navigator.storage.persist`).
+L'installazione del service worker finisce solo quando ha tutto: circa 136 MB, 74 trasferiti con la compressione di Cloudflare. Se si interrompe, quello che è arrivato resta, e alla prossima apertura con il computer acceso riprende dal resto. Mentre scarica dice alle pagine a che punto è (`src/adapters/pwa/serviceWorkerCopy.ts`). Alla prima apertura, quando sul dispositivo non c'è ancora nessuna copia, l'app resta coperta da una barra con la percentuale finché non ha finito, e se il download si interrompe lo dice e offre Riprova (`src/ui/FirstDownload.tsx`). Gli aggiornamenti si scaricano senza fermarla: fino alla fine resta in uso la copia precedente. La pagina chiede al browser di non togliere i dati del sito quando manca spazio (`navigator.storage.persist`).
 
 Vite risponde con `Vary: Origin`, e la pagina chiede script e CSS con `Origin`, che il service worker non manda quando scarica: le ricerche nella cache ignorano `Vary`, altrimenti non troverebbero i file scaricati all'installazione.
 
@@ -512,7 +512,7 @@ In verticale il Builder è largo circa 550 px: su un telefono il browser allarga
 
 ## 12. Carte da una foto
 
-La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante "Da una foto", sotto la ricerca, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno in attesa, come quelle cercate per nome. Se prima si è toccata una zona, come per le carte cercate, vanno direttamente lì. La foto non lascia il telefono.
+La Milestone 5 era da preparare soltanto; è stata fatta su richiesta, il 23-24/12/2026. Il pulsante con la fotocamera ("Da una foto"), nella barra in alto accanto ad Avvia simulazione, apre la fotocamera o la galleria. Le carte trovate si controllano in un elenco e quelle scelte vanno in attesa, come quelle cercate per nome. Se prima si è toccata una zona, come per le carte cercate, vanno direttamente lì. La foto non lascia il telefono.
 
 | Parte | Dove | Cosa fa |
 |---|---|---|

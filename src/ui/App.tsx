@@ -8,6 +8,7 @@ import type { PhotoReader } from "../ports/PhotoReader.ts";
 import type { Scenario, ScenarioLoader } from "../ports/ScenarioLoader.ts";
 import type { SimulatorView } from "../ports/SimulatorView.ts";
 import { Builder } from "./Builder.tsx";
+import { FirstDownload } from "./FirstDownload.tsx";
 import { RotateNotice } from "./RotateNotice.tsx";
 import { Simulator } from "./Simulator.tsx";
 import { StartError, Starting } from "./StartPopups.tsx";
@@ -48,12 +49,13 @@ export function App({ engineVersion, boards, catalog: loading, reader, loader, s
   const scenario = simulation && "scenario" in simulation ? simulation.scenario : undefined;
   return (
     <main>
-      <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} reader={reader} engineVersion={engineVersion} offline={offline}
+      <Builder board={board} catalog={catalog} catalogFailed={catalogFailed} reader={reader} engineVersion={engineVersion}
         hidden={scenario !== undefined} onChange={setBoard} onStart={start} />
       {simulation && "starting" in simulation && <Starting onCancel={() => { simulation.starting.abort(); edit(); }} />}
       {simulation && "error" in simulation && <StartError board={board} error={simulation.error} onClose={edit} />}
       {scenario && <Simulator view={simulator} scenario={scenario} onEdit={edit} />}
       <RotateNotice />
+      {offline && <FirstDownload copy={offline} />}
     </main>
   );
 }

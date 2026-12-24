@@ -138,23 +138,43 @@ option {
   background: var(--panel);
 }
 
+/* Se la barra non basta, come in verticale, si stringono i menu: mai sotto i pulsanti a destra. */
 .top-bar label {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   color: var(--muted);
   font-size: 13px;
 }
 
 .top-bar select {
+  min-width: var(--tap);
   padding: 0 6px;
   color: var(--text);
   font-size: 16px;
+  flex: 0 1 auto;
+}
+
+.top-bar .actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .top-bar .primary {
-  margin-left: auto;
   padding: 0 16px;
+}
+
+.top-bar .photo {
+  display: grid;
+  place-items: center;
+}
+
+.photo .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .builder aside {
@@ -180,14 +200,6 @@ option {
   margin-top: auto;
   color: var(--muted);
   font-size: 11px;
-}
-
-.builder aside footer .offline {
-  margin: 0 0 2px;
-}
-
-.builder aside footer .offline[data-stage="failed"] {
-  color: var(--danger);
 }
 
 .results,
@@ -250,19 +262,6 @@ option {
 .pool li button {
   height: auto;
   min-height: var(--tap);
-}
-
-.builder aside .photo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.photo .icon {
-  width: 16px;
-  height: 16px;
 }
 
 /* Le carte trovate in una foto, su due colonne se c'è posto: si tocca una carta per sceglierla o scartarla. */
@@ -541,8 +540,11 @@ dialog::backdrop {
 
 .zones {
   display: grid;
-  /* A 390px di altezza ogni zona mostra due file di carte. La mano è la più larga delle quattro in basso. */
-  grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 8fr) minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr);
+  /* Quattro colonne, il Battlefield più largo; Command Zone ed Exile dividono l'ultima. */
+  grid-template:
+    "battlefield graveyard hand command" minmax(0, 1fr)
+    "battlefield graveyard hand exile" minmax(0, 1fr)
+    / minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr) minmax(0, 3fr);
   gap: var(--gap);
 }
 
@@ -620,9 +622,11 @@ dialog::backdrop {
   -webkit-touch-callout: none; /* niente menu di iOS sul tocco lungo */
 }
 
-.zones .battlefield {
-  grid-column: 1 / -1;
-}
+.zones .battlefield { grid-area: battlefield; }
+.zones .graveyard { grid-area: graveyard; }
+.zones .hand { grid-area: hand; }
+.zones .command { grid-area: command; }
+.zones .exile { grid-area: exile; }
 
 .zones h2 {
   color: var(--muted);
@@ -687,6 +691,29 @@ dialog::backdrop {
 progress {
   width: 100%;
   accent-color: var(--accent);
+}
+
+/* Il download della prima apertura: la barra cresce a ogni notizia del service worker. */
+.download {
+  width: min(360px, calc(100vw - 80px));
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--control);
+}
+
+.download div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease-out;
+}
+
+.download-percent {
+  font-size: 22px;
+  font-weight: 650;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .problems {
