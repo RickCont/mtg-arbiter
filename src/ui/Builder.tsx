@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { addToPool, type BoardState, findCard, moveCard, placeCard, removeFromPool, seatName, type Zone } from "../domain/board.ts";
 import type { CardCandidate, CardInfo } from "../domain/card.ts";
 import type { EngineVersion } from "../domain/engineVersion.ts";
+import type { CardCamera } from "../ports/CardCamera.ts";
 import type { CardCatalog } from "../ports/CardCatalog.ts";
 import type { PhotoReader } from "../ports/PhotoReader.ts";
 import { CardPool } from "./CardPool.tsx";
@@ -23,6 +24,7 @@ interface Props {
   catalog: CardCatalog | undefined;
   catalogFailed: boolean;
   reader: PhotoReader;
+  camera: CardCamera | undefined;
   engineVersion: EngineVersion;
   hidden: boolean;
   onChange: (board: BoardState) => void;
@@ -35,7 +37,7 @@ interface Props {
  * la zona toccata riceve direttamente le carte scelte da lì in poi, anche quelle di una foto.
  * Una carta tenuta premuta, sul board o nel pool, si trascina fino alla sua zona.
  */
-export function Builder({ board, catalog, catalogFailed, reader, engineVersion, hidden, onChange, onStart }: Props) {
+export function Builder({ board, catalog, catalogFailed, reader, camera, engineVersion, hidden, onChange, onStart }: Props) {
   const [selected, setSelected] = useState(0);
   const [search, setSearch] = useState({ text: "", highlighted: 0 });
   /** Quale carta del pool va nella prossima zona toccata. Null se l'utente l'ha lasciata, per usare le carte sul board. */
@@ -151,7 +153,7 @@ export function Builder({ board, catalog, catalogFailed, reader, engineVersion, 
       <aside>
         <CardSearch ref={input} disabled={!catalog} text={search.text} results={results} highlighted={search.highlighted}
           onText={setText} onHighlight={(highlighted) => setSearch({ ...search, highlighted })} onPick={pick}>
-          <PhotoScan reader={reader} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
+          <PhotoScan reader={reader} camera={camera} catalog={catalog} destination={destination ? `${ZONE_NAMES[destination]} di ${seatName(seat)}` : undefined}
             onFound={addFound} />
         </CardSearch>
         {results.length === 0 && (

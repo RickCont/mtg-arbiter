@@ -2,6 +2,7 @@
 // per verificare che i finti si comportino allo stesso modo.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { androidCamera } from "../../src/adapters/android/androidCamera.ts";
 import { paddlePhotoReader } from "../../src/adapters/ocr/paddlePhotoReader.ts";
 import { loadCardCatalog } from "../../src/adapters/phase/cardCatalog.ts";
 import { phaseScenarioLoader } from "../../src/adapters/phase/phaseScenarioLoader.ts";
@@ -27,7 +28,7 @@ Object.assign(window, exposed);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()} reader={fakeReader}
+    <App engineVersion={engineVersion} boards={localBoardRepository(localStorage)} catalog={loadCardCatalog()} reader={fakeReader} camera={androidCamera()}
       loader={fakeLoader} simulator={fakeSimulator} offline={fakeOffline} />
   </StrictMode>,
 );
