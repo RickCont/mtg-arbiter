@@ -27,7 +27,8 @@ tunnel.stderr.on("data", (chunk: Buffer) => {
   console.log(`\n${renderUnicodeCompact(url)}\n`);
   console.log(`Sul telefono, in orizzontale: ${url}`);
   console.log("La prima apertura scarica circa 250 MB dal computer: conviene il Wi-Fi.");
-  console.log("Ogni avvio di npm run phone dà un indirizzo nuovo, e per il telefono è un'altra app. Ctrl+C per chiudere.\n");
+  console.log("Ogni avvio di npm run phone dà un indirizzo nuovo, e per il telefono è un'altra app. I dati di quelle vecchie restano in Chrome:");
+  console.log("si cancellano da Impostazioni → Impostazioni sito → Tutti i siti. Ctrl+C per chiudere.\n");
 });
 
 async function close(code: number): Promise<never> {

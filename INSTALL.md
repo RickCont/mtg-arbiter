@@ -75,7 +75,7 @@ Installare l'app e farla funzionare senza rete richiede https, che la rete di ca
 6. Provare **Da una foto**, sotto la ricerca: fotografare alcune carte in inglese, da vicino e con buona luce. La prima foto scarica il lettore, circa 22 MB. Le carte trovate compaiono in un elenco: quelle sicure sono già scelte, quelle con il punto interrogativo vanno controllate.
 7. Dopo una partita e una foto l'app funziona anche senza rete: provare in modalità aereo, o con il comando fermo.
 
-Ogni avvio di `npm run phone` dà un indirizzo nuovo, e per il telefono è un'altra app, con un board vuoto: quella vecchia si può togliere dalla schermata Home. Finché il comando è attivo, chiunque abbia l'indirizzo può aprire l'app (solo l'app: non il resto del computer). Si ferma con Ctrl+C.
+Ogni avvio di `npm run phone` dà un indirizzo nuovo, e per il telefono è un'altra app, con un board vuoto. Togliere dalla schermata Home quella vecchia non basta: i suoi dati, circa 270 MB dopo una partita e una foto, restano in Chrome, legati al suo indirizzo, e l'app nuova non può toccarli. Si cancellano da Chrome: **⋮** → **Impostazioni** → **Impostazioni sito** → **Tutti i siti**, poi l'indirizzo vecchio e **Cancella e reimposta**. Finché il comando è attivo, chiunque abbia l'indirizzo può aprire l'app (solo l'app: non il resto del computer). Si ferma con Ctrl+C.
 
 ### Nel browser, sulla rete di casa
 
