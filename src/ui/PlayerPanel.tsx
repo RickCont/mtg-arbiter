@@ -18,7 +18,7 @@ const isLethal = (damage: number) => damage >= LETHAL_COMMANDER_DAMAGE;
 /** Punti vita del giocatore, più un riassunto di tassa e danni da comandante che si modificano in un riquadro. */
 export function PlayerPanel({ board, seat, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const { life, commanders } = board.players[seat]!;
+  const { life, infiniteMana, commanders } = board.players[seat]!;
   const received = commanderDamage(board, seat);
   const opponents = [...new Set(received.map(({ owner }) => owner))];
 
@@ -26,6 +26,13 @@ export function PlayerPanel({ board, seat, onChange }: Props) {
     <div className="player">
       <Stepper label="Punti vita" value={life} steps={[1, 5]} lethal={life <= 0} format={(value) => <><HeartIcon /> {value}</>}
         onChange={(value) => onChange(updatePlayer(board, seat, { life: value }))} />
+
+      {/* Per non dover mettere le terre. Se una carta deve interagire con il mana speso o con le terre, meglio spegnerlo. */}
+      <button type="button" className="mana" aria-pressed={infiniteMana} aria-label="Mana infinito"
+        onClick={() => onChange(updatePlayer(board, seat, { infiniteMana: !infiniteMana }))}>
+        <b aria-hidden="true">∞</b>
+        <span className="caption" aria-hidden="true">mana</span>
+      </button>
 
       <button type="button" className="commander" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <span className="stat">

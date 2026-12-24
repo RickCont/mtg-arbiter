@@ -123,7 +123,8 @@ La esegue `scenarioBuilder.ts`:
 7. `RunStateBasedActions`, rispondendo alle domande che ne nascono. Un comandante resta nel cimitero o in esilio, se è lì che è stato messo. Per il resto va bene la prima risposta possibile: una battaglia è protetta dal primo avversario, e gli effetti che scattano si tolgono al punto 9.
 8. Controllare che ogni carta sia nella zona scelta e che la partita non sia finita. Altrimenti il board va corretto (sezione 5.6).
 9. Riscrivere lo stato una seconda volta, per togliere le tracce della preparazione: è la seconda parte della tabella.
-10. Arrivare alla fase scelta (sezione 5.4) ed esportare.
+10. `SetInfiniteMana` per chi ha il mana infinito nel Builder, tranne chi è già fuori dalla partita (sezione 5.8).
+11. Arrivare alla fase scelta (sezione 5.4) ed esportare.
 
 | Campo scritto nello stato | Perché |
 |---|---|
@@ -154,6 +155,7 @@ In una partita locale li può inviare solo il posto 0, anche per gli oggetti alt
 | Controllore diverso dal proprietario | `SetController {object_id, controller}` |
 | Aure ed equipaggiamenti | `Attach {object_id, target: {type: "Object", data: <id>}}` |
 | Carta trasformata | `SetFaceState {object_id, transformed: true}` |
+| Mana infinito | `SetInfiniteMana {player_id, enabled}` |
 | Fase e giocatore attivo | `SetPhase {phase, active_player}` |
 | Applicare le azioni di stato | `RunStateBasedActions` |
 
@@ -212,6 +214,14 @@ Tutto il resto (una risposta imprevista, il motore che si blocca) è un errore d
 - Le carte che entrano con segnalini o con una scelta (per esempio un colore, o un tipo di creatura) partono senza, perché gli effetti di ingresso non scattano. I segnalini +1/+1 e la fedeltà si danno nel Builder; per il resto ci sono gli strumenti Sandbox di phase.rs, dal menu della partita.
 - Le carte a due facce entrano con quella davanti.
 - Una battaglia è sempre protetta dal primo avversario di chi la controlla.
+
+### 5.8 Mana infinito
+
+Il pulsante ∞ accanto ai punti vita di un giocatore evita di mettere le terre. Il loader invia `SetInfiniteMana` per ultimo, prima di arrivare alla fase: il motore riempie la riserva del giocatore con i sei tipi di mana dopo ogni azione, e per lui non la svuota a fine step. Lo stato lo conserva in `debug_infinite_mana` e `unbounded_resources`, quindi arriva alla UI e sopravvive al ricaricamento. In partita si spegne e si riaccende dagli strumenti Sandbox di phase.rs.
+
+Le terre messe sul board funzionano come sempre. Vanno messe, e il mana infinito spento, quando conta il mana speso: Converge, Sunburst, Adamant, "se è stato speso mana di un Treasure", e le carte che contano le terre TAPpate per mana.
+
+Dal Builder si salva in `Player.infiniteMana`; i board salvati prima (versione 2) si rileggono con il mana infinito spento.
 
 ## 6. SimulatorView: mostrare la UI di phase.rs
 

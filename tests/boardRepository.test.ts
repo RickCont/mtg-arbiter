@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { localBoardRepository } from "../src/adapters/storage/localBoardRepository.ts";
-import { newBoard, setCommanderDamage, setPlayerCount } from "../src/domain/board.ts";
+import { newBoard, setCommanderDamage, setPlayerCount, updatePlayer } from "../src/domain/board.ts";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -9,9 +9,18 @@ function memoryStorage() {
 
 test("rilegge il board come è stato salvato", () => {
   const storage = memoryStorage();
-  const board = setCommanderDamage(setPlayerCount(newBoard(), 5), { owner: 4, index: 0 }, 1, 9);
+  const board = updatePlayer(setCommanderDamage(setPlayerCount(newBoard(), 5), { owner: 4, index: 0 }, 1, 9), 2, { infiniteMana: true });
   expect(localBoardRepository(storage).load()).toBeNull();
   localBoardRepository(storage).save(board);
+  expect(localBoardRepository(storage).load()).toEqual(board);
+});
+
+test("un board salvato prima del mana infinito si rilegge, con il mana infinito spento", () => {
+  const storage = memoryStorage();
+  const board = setCommanderDamage(setPlayerCount(newBoard(), 5), { owner: 4, index: 0 }, 1, 9);
+  const withoutMana = (players: typeof board.players) => players.map(({ infiniteMana: _, ...player }) => player);
+  const saved = { ...board, players: withoutMana(board.players), benched: withoutMana(board.benched) };
+  storage.setItem("mtg-arbiter:board", JSON.stringify({ version: 2, board: saved }));
   expect(localBoardRepository(storage).load()).toEqual(board);
 });
 

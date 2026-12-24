@@ -1,7 +1,7 @@
 // PhaseScenarioLoader sul motore vero: ogni board deve arrivare in partita com'era nel Builder, oppure
 // essere rifiutato dicendo che cosa correggere. È anche il contract test dei comandi di debug di phase.rs.
 import { describe, expect, test } from "vitest";
-import { type BoardState, newBoard, placeCard, setCommanderDamage, updateCommander } from "../../src/domain/board.ts";
+import { type BoardState, newBoard, placeCard, setCommanderDamage, updateCommander, updatePlayer } from "../../src/domain/board.ts";
 import { ScenarioError, type ScenarioProblem } from "../../src/ports/ScenarioLoader.ts";
 import { KRENKO as krenko } from "../cards.ts";
 import { boardOf, type Placed } from "./boards.ts";
@@ -150,6 +150,29 @@ describe("il board arriva in partita com'era", () => {
     expect([waiting_for, stack]).toEqual([priorityOf(0), []]);
     pass();
     expect(state().waiting_for).toEqual(priorityOf(2));
+  });
+});
+
+describe("mana infinito", () => {
+  const withMana = (board: BoardState, ...seats: number[]) => seats.reduce((next, seat) => updatePlayer(next, seat, { infiniteMana: true }), board);
+  const pool = (seat: number): Json[] => state().players[seat].mana_pool.mana;
+
+  test("chi lo ha lancia senza terre, e la riserva non si svuota cambiando fase", () => {
+    play(withMana(boardOf([["Lightning Bolt", 0, "hand"], ["Hill Giant", 1, "battlefield"]]), 0));
+    expect(pool(0).length).toBeGreaterThan(0);
+    expect(pool(1)).toEqual([]);
+    cast(0, "Lightning Bolt", "Hill Giant");
+    for (let i = 0; i < 4; i++) pass();
+    expect(objectNamed("Hill Giant").zone).toBe("Graveyard");
+    while (state().phase === "PreCombatMain") pass();
+    expect(pool(0).length).toBeGreaterThan(0);
+  });
+
+  test("anche da una fase a cui si arriva passando, e senza toccare chi è già fuori", () => {
+    play(withMana(boardOf([["Hill Giant", 2, "battlefield"]], { phase: "upkeep", life: { 1: 0 } }), 0, 1));
+    expect(state().phase).toBe("Upkeep");
+    expect(pool(0).length).toBeGreaterThan(0);
+    expect(pool(1)).toEqual([]);
   });
 });
 

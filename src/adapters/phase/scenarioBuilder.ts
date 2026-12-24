@@ -155,6 +155,11 @@ export function buildScenario(engine: Engine, plan: ScenarioPlan): string {
     if (arrival.drawn) Object.assign(state.players[activePlayer]!, { has_drawn_this_turn: true, cards_drawn_this_turn: 1 });
   });
 
+  // Il mana infinito per ultimo, così non lo vede niente di ciò che prepara il board. Il motore lo tiene nello stato
+  // esportato e, per chi lo ha, non svuota la riserva a fine step. Chi è già fuori dalla partita non può riceverlo.
+  const eliminated = read().players.map(({ is_eliminated }) => Boolean(is_eliminated));
+  for (const player_id of plan.infiniteMana) if (!eliminated[player_id]) debug("SetInfiniteMana", { player_id, enabled: true });
+
   debug("SetPhase", { phase: arrival.from, active_player: activePlayer });
   if (arrival.to) {
     current = read();

@@ -38,6 +38,8 @@ export interface ScenarioPlan {
   readonly steps: readonly Step[];
   /** I punti vita di ogni posto. C'è un comando per impostarli, ma la differenza risulterebbe persa o guadagnata in questo turno. */
   readonly life: readonly number[];
+  /** I posti che hanno sempre tutto il mana che vogliono. */
+  readonly infiniteMana: readonly number[];
   /** Lanci precedenti dei comandanti e danni che hanno già fatto: il motore non ha comandi per impostarli. */
   readonly casts: readonly { readonly card: number; readonly count: number }[];
   readonly damage: readonly { readonly card: number; readonly player: number; readonly damage: number }[];
@@ -99,6 +101,7 @@ export function planScenario(board: BoardState): ScenarioPlan {
     cards: cards.map(({ card, seat, zone, commander }) => ({ id: card.id, name: card.info.name, seat, zone: ENGINE_ZONES[zone], commander })),
     steps: [...placement, ...state],
     life: players.map(({ life }) => life),
+    infiniteMana: players.flatMap(({ infiniteMana }, seat) => (infiniteMana ? [seat] : [])),
     casts: casts.map(({ card, count }) => ({ card: card!, count })),
     damage: damage.map(({ card, player, damage }) => ({ card: card!, player, damage })),
   };

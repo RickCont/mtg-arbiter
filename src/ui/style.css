@@ -393,6 +393,23 @@ option {
   color: var(--muted);
 }
 
+.mana {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 0 5px;
+  line-height: 1;
+}
+
+.mana b {
+  font-size: 22px;
+}
+
+.mana .caption {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .commander {
   flex: 1;
   display: flex;
@@ -428,6 +445,13 @@ option {
   color: var(--muted);
   font-size: 11px;
   text-align: left;
+}
+
+/* Sugli schermi più stretti, come un iPhone in Safari, la didascalia lascia il posto al mana infinito. Il riquadro che si apre la ripete. */
+@media (max-width: 799px) {
+  .commander .caption {
+    display: none;
+  }
 }
 
 .commander .more {

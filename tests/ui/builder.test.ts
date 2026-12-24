@@ -14,7 +14,7 @@ function crowdedBoard(count: number): BoardState {
   let board: BoardState = { ...setPlayerCount(newBoard(), count), phase: "declareAttackers", activePlayer: count - 1 };
   const cards = { battlefield: 20, hand: 7, graveyard: 12, exile: 3, command: MAX_COMMANDERS };
   for (let seat = 0; seat < count; seat++) {
-    board = updatePlayer(board, seat, { life: 110 + seat });
+    board = updatePlayer(board, seat, { life: 110 + seat, infiniteMana: true });
     for (const zone of ZONES) {
       for (let i = 0; i < cards[zone]; i++) board = placeCard(board, LONG_NAME, seat, zone);
     }
@@ -95,12 +95,13 @@ test.concurrent.each(SCREENS)("ricerca, carte in attesa e riquadri stanno in $wi
   await page.context().close();
 });
 
-test("fase, turno, punti vita, tassa e danni si cambiano a tocchi e restano dopo un ricaricamento", async () => {
+test("fase, turno, punti vita, mana infinito, tassa e danni si cambiano a tocchi e restano dopo un ricaricamento", async () => {
   const page = await openBuilder();
   await page.getByLabel("Fase").selectOption("End Step");
   await page.getByLabel("Turno di").selectOption("P3");
   await tabs(page).nth(1).tap();
   for (const step of ["togli 5", "togli 5", "togli 1", "aggiungi 1", "togli 1"]) await press(page, `Punti vita: ${step}`);
+  await press(page, "Mana infinito");
   await page.locator(".commander").tap();
   await press(page, "Tassa del comandante: aggiungi 2");
   await press(page, "Danni da P4: aggiungi 5");
@@ -114,6 +115,10 @@ test("fase, turno, punti vita, tassa e danni si cambiano a tocchi e restano dopo
     expect(await tabs(page).nth(2).getAttribute("aria-label")).toBe("P3, ha il turno: 40 punti vita, 0 permanenti");
     expect(await page.locator(".commander .stat").allInnerTexts()).toEqual(["+2\ntassa", "0\nP1", "0\nP3", "6\nP4"]);
     expect(await page.getByLabel("Fase").inputValue()).toBe("end");
+    expect(await page.getByRole("button", { name: "Mana infinito" }).getAttribute("aria-pressed")).toBe("true");
+    await tabs(page).nth(0).tap();
+    expect(await page.getByRole("button", { name: "Mana infinito" }).getAttribute("aria-pressed")).toBe("false");
+    await tabs(page).nth(1).tap();
   };
   await check();
   await page.reload();

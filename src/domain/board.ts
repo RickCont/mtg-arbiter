@@ -17,6 +17,8 @@ export interface BoardState {
 
 export interface Player {
   readonly life: number;
+  /** In partita ha sempre tutto il mana che vuole, di ogni tipo: per non dover mettere le terre. */
+  readonly infiniteMana: boolean;
   /** Uno, oppure due con Partner e simili. */
   readonly commanders: readonly Commander[];
   readonly zones: Readonly<Record<Zone, readonly Card[]>>;
@@ -61,6 +63,7 @@ const NEW_COMMANDER: Commander = { card: null, casts: 0, damage: {} };
 
 const newPlayer = (): Player => ({
   life: 40,
+  infiniteMana: false,
   commanders: [NEW_COMMANDER],
   zones: { battlefield: [], hand: [], graveyard: [], exile: [], command: [] },
 });
@@ -84,7 +87,7 @@ const changePlayer = (board: BoardState, seat: number, change: (player: Player) 
   players: board.players.map((player, i) => (i === seat ? change(player) : player)),
 });
 
-export const updatePlayer = (board: BoardState, seat: number, change: Partial<Pick<Player, "life">>): BoardState =>
+export const updatePlayer = (board: BoardState, seat: number, change: Partial<Pick<Player, "life" | "infiniteMana">>): BoardState =>
   changePlayer(board, seat, (player) => ({ ...player, ...change }));
 
 // --- Carte ---

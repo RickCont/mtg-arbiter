@@ -20,6 +20,7 @@ test("un board vuoto non richiede comandi", () => {
     cards: [],
     steps: [],
     life: [40, 7, 40],
+    infiniteMana: [],
     casts: [],
     damage: [],
   });
@@ -106,6 +107,13 @@ test("ogni fase ha un punto di partenza, e il turno è di chi lo ha nel Builder"
     { from: "PostCombatMain", to: "End", drawn: true },
   ]);
   expect(arrival("end").activePlayer).toBe(2);
+});
+
+test("il mana infinito, solo per chi lo ha", () => {
+  let board = updatePlayer(setPlayerCount(newBoard(), 5), 1, { infiniteMana: true });
+  board = updatePlayer(board, 4, { infiniteMana: true });
+  expect(planScenario(board).infiniteMana).toEqual([1, 4]);
+  expect(planScenario(setPlayerCount(board, 3)).infiniteMana).toEqual([1]); // P5 è in panchina
 });
 
 test("le carte in attesa e i giocatori in panchina non fanno parte del board da simulare", () => {
