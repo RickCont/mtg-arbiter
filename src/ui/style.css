@@ -268,56 +268,65 @@ option {
 }
 
 /* Le carte trovate in una foto, su due colonne se c'è posto: si tocca una carta per sceglierla o scartarla. */
-/* La fotocamera: il riquadro quasi a tutto schermo, l'anteprima nello spazio accanto ai comandi. */
-dialog:has(.camera) {
-  width: calc(100vw - 12px);
-  max-width: none;
-  height: calc(100dvh - 12px);
-  max-height: none;
-}
-
-dialog:has(.camera) .popup {
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 6px;
-  height: 100%;
-  padding: 6px 10px 10px;
-}
-
+/* La fotocamera: in orizzontale, come si usa l'app, il riquadro quasi a tutto schermo, l'anteprima accanto ai comandi. */
 .camera {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 10px;
   min-height: 0;
 }
 
 .camera video {
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  height: 100%;
+  display: block;
+  width: min(100%, calc(100vw - 48px));
+  max-height: 50dvh;
   border-radius: 8px;
   background: #000;
   object-fit: contain;
 }
 
-@media (orientation: portrait) {
+.camera-actions {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+@media (orientation: landscape) {
+  dialog:has(.camera) {
+    width: calc(100vw - 12px);
+    max-width: none;
+    height: calc(100dvh - 12px);
+    max-height: none;
+  }
+
+  dialog:has(.camera) .popup {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
+    height: 100%;
+    padding: 6px 10px 10px;
+  }
+
   .camera {
-    flex-direction: column;
+    flex-direction: row;
+  }
+
+  .camera video {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
   }
 
   .camera-actions {
-    grid-auto-flow: column;
+    grid-auto-flow: row;
   }
 }
 
 .camera .hint {
   flex: 1;
   max-width: 420px;
-}
-
-.camera-actions {
-  display: grid;
-  gap: 8px;
 }
 
 .camera-actions button {
