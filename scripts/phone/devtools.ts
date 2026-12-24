@@ -122,15 +122,20 @@ type Target = { type: string; url: string; webSocketDebuggerUrl: string };
  */
 export async function openAppTab(): Promise<Tab> {
   const targets = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()) as Target[];
+  let behind = false;
   for (const { type, url, webSocketDebuggerUrl } of targets) {
     if (type !== "page" || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//.test(url)) continue;
     const tab = await Tab.open(webSocketDebuggerUrl);
     try {
-      if (await tab.evaluate<boolean>(`document.visibilityState === "visible" && "mtg-arbiter:board" in localStorage`)) return tab;
+      const state = await tab.evaluate<string>(`document.querySelector(".builder") ? document.visibilityState : "other"`);
+      if (state === "visible") return tab;
+      behind ||= state === "hidden";
     } catch {
       // una scheda che non risponde non è quella in primo piano
     }
     tab.close();
   }
-  throw new Error("L'app non è in primo piano sul telefono: aprirla, con l'indirizzo dato da npm run phone");
+  throw new Error(behind
+    ? "L'app è aperta ma non in primo piano: portarla davanti, con lo schermo acceso e sbloccato"
+    : "L'app non è aperta sul telefono: aprirla, con l'indirizzo dato da npm run phone");
 }

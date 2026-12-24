@@ -337,6 +337,9 @@ A partita ferma Android conta 465 MB a carico dell'app. Di questi, lo heap JavaS
 | Effetti al minimo (`vfxQuality: "minimal"`) | 17% | 61% | 36% |
 | Meno animazioni (`prefers-reduced-motion`) | 0% | sotto lo 0,5% | 2,5% |
 | Meno animazioni e musica spenta | 0% | sotto lo 0,5% | 2,0% |
+| Build attuale, senza opzioni (sezione 6.9) | 0% | sotto lo 0,5% | 2,4-2,8% |
+
+L'ultima riga è misurata dopo la sezione 6.9, su un indirizzo nuovo. Nelle prime due partite su quell'indirizzo il processo dell'app è arrivato a 0,82 e 0,7 GB durante la costruzione e a 1,1 e 0,85 GB al tavolo; dalla terza è tornato a 0,33 e 0,54 GB, come prima. La prima partita scarica anche il motore attraverso il tunnel: la costruzione ha richiesto 28,8 s.
 
 Gli effetti al minimo fermano solo lo sfondo 3D. La richiesta di meno animazioni, che phase.rs rispetta sia nel JavaScript sia nel CSS, ferma anche le pulsazioni e porta il consumo a quasi zero. La musica pesa poco. Da qui la scelta della sezione 6.9: meno animazioni sempre, musica spenta ed effetti al minimo all'inizio.
 
